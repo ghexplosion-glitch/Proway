@@ -406,6 +406,11 @@
     for(const table of d.extraTables||[]){
       const extra=wb.addWorksheet(table.title.slice(0,31));extra.addRow(['Proway',rev.name]);extra.addRow(table.heads);
       for(const values of table.rows){const row=extra.addRow(values);row.eachCell((c,i)=>{c.font={name:'Arial',size:11};if(table.money.includes(i-1))c.numFmt='"$"#,##0.00';});}
+      if(rev.source==='conteo_taller'&&['Butargas','Playeras','Shorts'].includes(table.title)){
+        const column=table.heads.length,letter=String.fromCharCode(64+column),values=Array(column).fill('');values[0]='TOTAL';
+        values[column-1]={formula:'SUM('+letter+'3:'+letter+(table.rows.length+2)+')',result:table.rows.reduce((n,r)=>n+Number(r.at(-1)),0)};
+        const total=extra.addRow(values);total.eachCell(c=>{c.font={name:'Arial',bold:true,size:12};c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2F3E8'}};});extra.pageSetup.printTitlesRow='1:2';wb.calcProperties.fullCalcOnLoad=true;
+      }
       extra.columns.forEach(c=>{c.width=22;c.alignment={vertical:'top',wrapText:true};});extra.getRow(2).font={bold:true};extra.views=[{state:'frozen',ySplit:2}];
     }
     const sets=rev.source==='diseno_lote'?(rev.designOrders||[]).flatMap(o=>artworkSets(o).map(d=>({...d,name:o.name+' · '+o.id+' · '+d.name}))):artworkSets(rev.quote||rev);
