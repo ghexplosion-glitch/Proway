@@ -378,6 +378,10 @@ html{color-scheme:light}body{margin:0;background:light-dark(#eef1f4,#141b22);fon
 #pia-offline-app .pia-count-totals strong{display:block;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:5px}
 #pia-offline-app .pia-count-totals .pia-count-grand{background:#e2f3e8;border-color:#a8d6b8;color:#17412b}
 #pia-offline-app .pia-count-table .pia-doc-table td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+#pia-offline-app .pia-count-product{margin:18px 0;padding-top:14px;border-top:1px solid var(--pia-line)}
+#pia-offline-app .pia-count-product h3{font-weight:600;margin-bottom:10px}
+#pia-offline-app .pia-count-scope{margin-top:12px;padding:10px;border-radius:8px;background:#e2f3e8;color:#17412b;font-size:14px;font-weight:600}
+#pia-offline-app .pia-design-batch .pia-field{margin-top:14px}
 #pia-offline-app #pia-design-batch-full>summary{font-size:15px;font-weight:600;line-height:1.5}
 @media(min-width:700px){#pia-offline-app .pia-count-totals{grid-template-columns:repeat(4,minmax(0,1fr))}}
 

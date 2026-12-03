@@ -18,6 +18,7 @@ const before=JSON.stringify(state);
 B.bind({getState:()=>state,repaint:()=>{},openDocument:()=>{},exportDocument:()=>{},announce:()=>{}});
 const click=async action=>handlers.click({target:{closest:()=>({dataset:{designBatchAction:action}})}});
 const change=value=>handlers.change({target:{id:'pia-count-breakdown',value}});
+const filter=value=>handlers.change({target:{id:'pia-count-product',value}});
 (async()=>{
  ok('Default selects approved open orders in arrival order, not active draft or alphabetical order',B.selection(state).map(x=>x.id).join(',')==='FIRST,MIDDLE,LATER');
  const basic=B.countDocument(state),sum=rows=>rows.reduce((n,r)=>n+r.at(-1),0);
@@ -26,6 +27,9 @@ const change=value=>handlers.change({target:{id:'pia-count-breakdown',value}});
  ok('Size and cut sorting stays within each product',JSON.stringify(basic.rows.slice(0,3).map(r=>r.slice(0,3)))==='[["Butarga","4","Hombre"],["Butarga","M","Hombre"],["Butarga","M","Mujer"]]');
  ok('Basic table combines compatible products across customers',basic.rows.find(r=>r[0]==='Playera').at(-1)===7);
  ok('Audit table keeps arrival order and exact quantities',basic.extraTables[0].rows.map(r=>r[0]).join(',')==='Zeta,Beta,Alfa'&&basic.extraTables[0].rows.map(r=>r[2]).join(',')==='9,8,3');
+ ok('Pure counts are separated into a table per product with no redundant product column',basic.extraTables.slice(1).map(t=>t.title).join(',')==='Butargas,Playeras,Shorts'&&basic.extraTables.slice(1).every(t=>t.heads.join(',')==='Talla,Corte,Cantidad'));
+ filter('Short');const shorts=B.countDocument(state);ok('A product filter exports only its quantities and matching per-customer totals',shorts.rows.length===1&&sum(shorts.rows)===3&&shorts.extraTables.length===2&&shorts.extraTables[1].title==='Shorts'&&shorts.extraTables[0].rows.map(r=>r[2]).join(',')==='0,0,3');
+ filter('all');
  for(const mode of ['color','design','color_design']){
   change(mode);const data=B.countDocument(state);ok('Grouping '+mode+' preserves the same total',sum(data.rows)===20);
  }
@@ -40,7 +44,7 @@ const change=value=>handlers.change({target:{id:'pia-count-breakdown',value}});
  await click('all');ok('Manual selection can include a draft, with a visible approval warning',B.selection(state).length===4&&new Map(B.countDocument(state).summary).get('Pedidos sin aprobar')==='1');
  await click('none');ok('Clearing selection produces a valid empty count with zero totals',B.countDocument(state).rows.length===0&&new Map(B.countDocument(state).summary).get('Total de prendas')==='0');
  await click('approved');ok('Approved-pending shortcut excludes drafts and all terminal orders',B.selection(state).map(o=>o.id).join(',')==='FIRST,MIDDLE,LATER');
- const other=structuredClone(state);other.profile.id='other';other.orders=other.orders.filter(o=>o.id==='DRAFT');B.selection(other);ok('Changing profile clears prior selection and grouping',B.selection(other).length===0&&new Map(B.countDocument(other).summary).get('Desglose')==='Producto, talla y corte');
+ const other=structuredClone(state);filter('Short');other.profile.id='other';other.orders=other.orders.filter(o=>o.id==='DRAFT');B.selection(other);ok('Changing profile clears prior selection and grouping',B.selection(other).length===0&&new Map(B.countDocument(other).summary).get('Desglose')==='Producto, talla y corte'&&new Map(B.countDocument(other).summary).get('Productos')==='Todos los productos');
  ok('No count, grouping, selection or export projection mutates source orders',JSON.stringify(state)===before);
  fs.mkdirSync('test-results',{recursive:true});fs.writeFileSync('test-results/workshop-count-checks.json',JSON.stringify({passed:checks.length,checks},null,2));console.log(JSON.stringify({passed:checks.length,area:'workshop-count'}));
 })().catch(e=>{console.error(e);process.exitCode=1;});

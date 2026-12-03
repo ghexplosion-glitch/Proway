@@ -256,12 +256,17 @@
       for(const [label,value] of rev.data.summary||[]){if(headerKeys.includes(label))continue;if(typeof value==='number')line(label,value,['Total de la cotización','Neto a depositar'].includes(label));else paragraphs(label+': '+value);}
     } else if(rev.source==='conteo_taller') {
       const info=new Map(rev.data.summary||[]),total=rev.data.rows.reduce((n,r)=>n+Number(r.at(-1)),0);
-      paragraphs('Butargas: '+info.get('Butargas')+'   |   Playeras: '+info.get('Playeras')+'   |   Shorts: '+info.get('Shorts')+'\nTotal: '+total+' prendas · '+info.get('Pedidos seleccionados')+' pedidos\nDesglose: '+info.get('Desglose'));
+      paragraphs(['Butargas','Playeras','Shorts'].filter(p=>Number(info.get(p))>0).map(p=>p+': '+info.get(p)).join('   |   ')+'\nTotal: '+total+' prendas · '+info.get('Pedidos seleccionados')+' pedidos\nDesglose: '+info.get('Desglose'));
       if(info.has('Pedidos sin aprobar'))paragraphs('Atención: '+info.get('Pedidos sin aprobar')+' pedido(s) sin cotización aprobada. Conteo de consulta; validar antes de producir.');
-      const countIndex=rev.data.heads.length-1;
-      doc.autoTable({startY:y,margin:{top:18,left:margin,right:margin,bottom:18},head:[rev.data.heads.map(clean)],body:rev.data.rows.map(r=>r.map(clean)),foot:[[...rev.data.heads.slice(0,-1).map((_,i)=>i===0?'TOTAL':''),String(total)]],showFoot:'lastPage',styles:{font:'helvetica',fontSize:9,cellPadding:2.4,overflow:'linebreak'},headStyles:{fillColor:[23,105,64]},footStyles:{fillColor:[226,243,232],textColor:[23,65,43]},columnStyles:{[countIndex]:{halign:'right'}}});
-      y=doc.lastAutoTable.finalY+9;
-      for(const table of rev.data.extraTables||[]){
+      const productTables=(rev.data.extraTables||[]).slice(1),tables=productTables.length?productTables:[{...rev.data,title:'Conteo'}];
+      for(const table of tables){
+        if(y>height-55){doc.addPage();y=22;}
+        paragraphs(table.title);
+        const countIndex=table.heads.length-1,count=table.rows.reduce((n,r)=>n+Number(r.at(-1)),0);
+        doc.autoTable({startY:y,margin:{top:18,left:margin,right:margin,bottom:18},head:[table.heads.map(clean)],body:table.rows.map(r=>r.map(clean)),foot:[[...table.heads.slice(0,-1).map((_,i)=>i===0?'TOTAL':''),String(count)]],showFoot:'lastPage',styles:{font:'helvetica',fontSize:9,cellPadding:2.2,overflow:'linebreak'},headStyles:{fillColor:[23,105,64]},footStyles:{fillColor:[226,243,232],textColor:[23,65,43]},columnStyles:{[countIndex]:{halign:'right'}}});
+        y=doc.lastAutoTable.finalY+7;
+      }
+      for(const table of (rev.data.extraTables||[]).slice(0,1)){
         if(y>height-45){doc.addPage();y=22;}
         paragraphs(table.title+' · orden de llegada');
         doc.autoTable({startY:y,margin:{top:18,left:margin,right:margin,bottom:18},head:[table.heads.map(clean)],body:table.rows.map(r=>r.map(clean)),styles:{font:'helvetica',fontSize:9,cellPadding:2.2,overflow:'linebreak'},headStyles:{fillColor:[23,105,64]},columnStyles:{2:{halign:'right'}}});y=doc.lastAutoTable.finalY+9;
