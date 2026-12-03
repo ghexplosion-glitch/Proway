@@ -18,6 +18,8 @@ const files=[
   "tests/product-pricing.cjs",
   "tests/garment-notes.cjs",
   "tests/design-batch.cjs",
+  "tests/workshop-count.cjs",
+  "tests/workshop-count-browser.cjs",
   "tests/bulk-prices.cjs",
   "tests/individual-prices.cjs",
   "tests/person-order.cjs",

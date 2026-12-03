@@ -197,7 +197,7 @@
     if(!labels&&!quick){doc.addImage(logoData(),'PNG',margin,11,58,18.5);
     doc.setDrawColor(23,105,64);doc.setLineWidth(.8);doc.line(margin,34,width-margin,34);
     doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text(clean(title),margin,40);
-    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text(clean((['finanzas','corte','diseno_lote'].includes(rev.source)?'Pedidos seleccionados':rev.client)+(rev.source==='cotizacion_rapida'?'':' · '+rev.name)+' · v'+rev.version),margin,47);
+    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.text(clean((['finanzas','corte','diseno_lote','conteo_taller'].includes(rev.source)?'Pedidos seleccionados':rev.client)+(['cotizacion_rapida','conteo_taller'].includes(rev.source)?'':' · '+rev.name)+' · v'+rev.version),margin,47);
     doc.text(new Date(rev.issuedAt||Date.now()).toLocaleDateString('es-MX',{timeZone:'America/Mexico_City'}),width-margin,18,{align:'right'});}
     let y = 54;
     const line = (label,value,bold=false) => {
@@ -254,6 +254,18 @@
       y=doc.lastAutoTable.finalY+10;
       const headerKeys=['Emisor','RFC','Domicilio','Teléfono','Página web','Fecha de cotización','Equipo','Cliente','Tipo de cliente'];
       for(const [label,value] of rev.data.summary||[]){if(headerKeys.includes(label))continue;if(typeof value==='number')line(label,value,['Total de la cotización','Neto a depositar'].includes(label));else paragraphs(label+': '+value);}
+    } else if(rev.source==='conteo_taller') {
+      const info=new Map(rev.data.summary||[]),total=rev.data.rows.reduce((n,r)=>n+Number(r.at(-1)),0);
+      paragraphs('Butargas: '+info.get('Butargas')+'   |   Playeras: '+info.get('Playeras')+'   |   Shorts: '+info.get('Shorts')+'\nTotal: '+total+' prendas · '+info.get('Pedidos seleccionados')+' pedidos\nDesglose: '+info.get('Desglose'));
+      if(info.has('Pedidos sin aprobar'))paragraphs('Atención: '+info.get('Pedidos sin aprobar')+' pedido(s) sin cotización aprobada. Conteo de consulta; validar antes de producir.');
+      const countIndex=rev.data.heads.length-1;
+      doc.autoTable({startY:y,margin:{top:18,left:margin,right:margin,bottom:18},head:[rev.data.heads.map(clean)],body:rev.data.rows.map(r=>r.map(clean)),foot:[[...rev.data.heads.slice(0,-1).map((_,i)=>i===0?'TOTAL':''),String(total)]],showFoot:'lastPage',styles:{font:'helvetica',fontSize:9,cellPadding:2.4,overflow:'linebreak'},headStyles:{fillColor:[23,105,64]},footStyles:{fillColor:[226,243,232],textColor:[23,65,43]},columnStyles:{[countIndex]:{halign:'right'}}});
+      y=doc.lastAutoTable.finalY+9;
+      for(const table of rev.data.extraTables||[]){
+        if(y>height-45){doc.addPage();y=22;}
+        paragraphs(table.title+' · orden de llegada');
+        doc.autoTable({startY:y,margin:{top:18,left:margin,right:margin,bottom:18},head:[table.heads.map(clean)],body:table.rows.map(r=>r.map(clean)),styles:{font:'helvetica',fontSize:9,cellPadding:2.2,overflow:'linebreak'},headStyles:{fillColor:[23,105,64]},columnStyles:{2:{halign:'right'}}});y=doc.lastAutoTable.finalY+9;
+      }
     } else if(rev.source==='diseno_lote') {
       paragraphs('Listado para preparar Diseño. La impresión se libera en cada pedido después de validar pedido, cotización, diseño y anticipo.');
       for(const row of rev.data.summary||[])line(row[0],row[1]);
@@ -310,7 +322,7 @@
       wb.views=[{activeTab:0}];
     }
     const sheet=wb.addWorksheet('Documento'), d=rev.data;
-    sheet.addRow(['','',title]);sheet.addRow(['','',(['finanzas','corte','diseno_lote'].includes(rev.source)?'Pedidos seleccionados':rev.client)+' · '+rev.name]);sheet.addRow(['','','Versión '+rev.version]);
+    sheet.addRow(['','',title]);sheet.addRow(['','',(['finanzas','corte','diseno_lote','conteo_taller'].includes(rev.source)?'Pedidos seleccionados':rev.client)+' · '+rev.name]);sheet.addRow(['','','Versión '+rev.version]);
     sheet.mergeCells('A1:B3');
     const mark=wb.addImage({base64:logoData(),extension:'png'});sheet.addImage(mark,{tl:{col:0,row:0},ext:{width:170,height:54}});
     if(rev.source==='cotizacion'){sheet.addRow(['Cotización / proforma - sin timbrar. No es CFDI.']);sheet.addRow([{text:'proway.com.mx',hyperlink:'https://proway.com.mx'},{text:'WhatsApp: 33 1007 9695',hyperlink:'https://wa.me/523310079695'}]);}

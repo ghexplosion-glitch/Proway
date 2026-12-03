@@ -1,0 +1,51 @@
+const {chromium}=require('playwright'),{spawn}=require('node:child_process');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),out=path.join(root,'test-results');fs.mkdirSync(out,{recursive:true});
+const checks=[],ok=(name,value)=>{assert(value,name);checks.push(name);};
+(async()=>{
+ const port=4421,server=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env,PORT:String(port)}});await new Promise(r=>server.stdout.once('data',r));let browser;
+ try{
+  browser=await chromium.launch({headless:true,executablePath:process.env.PROWAY_CHROME});const context=await browser.newContext({viewport:{width:390,height:1050},acceptDownloads:true}),page=await context.newPage(),errors=[],cloud=[];
+  page.on('pageerror',e=>errors.push(e.message));await context.route('https://*.supabase.co/**',route=>{cloud.push(route.request().url());return route.abort();});
+  await page.goto('http://localhost:'+port);await page.locator('[data-action="new-order"]').waitFor();
+  const saved=async()=>{await page.evaluate(()=>ProwayPlatform.flush());return page.evaluate(()=>ProwayPlatform.readAux('current').then(x=>x.state));};
+  const download=async(selector,name)=>{const wait=page.waitForEvent('download');await page.locator(selector).click();const d=await wait;await d.saveAs(path.join(out,name));return d;};
+  let fixture=await saved();const row=(id,product,size,cut,qty,color)=>({id,product,size,cut,qty,color,printed:'PRIVADO-NOMBRE-'+id,design:'Principal',placement:'INDICACION-PRIVADA',special:9876.54});
+  Object.assign(fixture.orders[0],{name:'Zeta Sonora',confirmed:true,createdAt:'2026-11-01T00:00:00.000Z',rows:[row(1,'Short','8','Hombre',4,'Rojo'),row(2,'Playera','CH','Mujer',3,'Rojo'),row(3,'Butarga','M','Hombre',2,'Azul')]});
+  Object.assign(fixture.orders[1],{name:'Alfa Jaguares',confirmed:true,createdAt:'2026-11-02T00:00:00.000Z',rows:[row(4,'Short','G','Mujer',44,'Azul'),row(5,'Playera','CH','Mujer',6,'Rojo'),row(6,'Butarga','4','Mujer',5,'Azul')]});
+  Object.assign(fixture.orders[2],{name:'Panteras por aprobar',confirmed:false,createdAt:'2026-11-03T00:00:00.000Z',rows:[row(7,'Playera','M','Hombre',8,'Rojo y Azul')]});
+  Object.assign(fixture.orders[3],{name:'Yucatán entregado',confirmed:true,delivered:true,rows:[row(8,'Butarga','M','Hombre',9,'Azul')]});
+  Object.assign(fixture.orders[4],{name:'Descartado',quoteStatus:'discarded',rows:[row(9,'Short','M','Hombre',10,'Azul')]});
+  await page.locator('[data-action="open-backup"]').click();await page.locator('#pia-restore-file').setInputFiles({name:'workshop-fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});await page.locator('[data-action="restore-data"]').click();await page.waitForFunction(()=>document.getElementById('pia-feedback').textContent.includes('Pedidos y tarifas recuperados'));
+  const before=JSON.stringify((await saved()).orders);
+  await page.locator('[data-screen="taller"]').click();await page.locator('.pia-side-menu [data-work="diseno_lote"]').click();
+  ok('Workshop navigation identifies the general count',await page.locator('.pia-side-menu [data-work="diseno_lote"]').innerText()==='Conteo general');
+  ok('Approved undelivered orders are selected on entry',await page.locator('#pia-design-batch-count').innerText()==='2'&&await page.locator('#pia-design-batch-total').innerText()==='64'&&!await page.locator('[data-design-batch-order="C3"]').isChecked());
+  ok('Product subtotals match all actual quantities',await page.locator('[data-count-product="Butarga"]').innerText()==='7'&&await page.locator('[data-count-product="Playera"]').innerText()==='9'&&await page.locator('[data-count-product="Short"]').innerText()==='48');
+  ok('Available customers preserve arrival order and exclude delivered/discarded orders',(await page.locator('[data-design-batch-order]').evaluateAll(xs=>xs.map(x=>x.dataset.designBatchOrder))).join(',')==='C1,C2,C3');
+  ok('Long lists and images for Design start collapsed',!await page.locator('#pia-design-batch-full').evaluate(x=>x.open));
+  const basic=await page.evaluate(s=>ProwayDesignBatch.countDocument(s),await saved());
+  ok('Count table sorts products, smaller sizes and cuts consistently',basic.rows[0].join('|')==='Butarga|4|Mujer|5'&&basic.rows[1].join('|')==='Butarga|M|Hombre|2'&&basic.rows[2].join('|')==='Playera|CH|Mujer|9');
+  await page.locator('[data-design-batch-order="C3"]').check();ok('Selecting an unapproved order warns without approving it',await page.locator('#pia-count-warning').isVisible()&&await page.locator('#pia-design-batch-total').innerText()==='72'&&!(await saved()).orders[2].confirmed);
+  await page.locator('[data-design-batch-action="approved"]').click();ok('Approved shortcut clears drafts without changing existing orders',await page.locator('#pia-count-warning').count()===0&&await page.locator('#pia-design-batch-total').innerText()==='64');
+  for(const grouping of ['color','design','color_design','basic']){await page.locator('#pia-count-breakdown').selectOption(grouping);const data=await page.evaluate(s=>ProwayDesignBatch.countDocument(s),await saved());ok('Screen '+grouping+' groups retain exactly 64 pieces',data.rows.reduce((n,r)=>n+r.at(-1),0)===64);}
+  for(const width of [320,390,1440]){await page.setViewportSize({width,height:1050});ok('Count controls stay within '+width+'px and retain left-side navigation',await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)&&await page.locator('.pia-side-menu').isVisible());if(width!==320)await page.screenshot({path:path.join(out,'workshop-count-'+width+'.png'),fullPage:true});}
+  await page.locator('[data-action="preview-document"]').click();ok('Section preview opens the compact count rather than the full name list',await page.locator('#pia-doc-source').inputValue()==='conteo_taller'&&!(await page.locator('.pia-doc-sheet').innerText()).includes('PRIVADO-NOMBRE'));
+  await page.locator('[data-action="save-version"]').click();const revision=(await saved()).revisions.at(-1);ok('Saved count is a valid independent snapshot without images or personal name rows',revision.client==='LOTE-CONTEO'&&revision.images===null&&!revision.designOrders&&await page.evaluate(s=>{try{ProwayPlatform.validateState(s);return true;}catch{return false;}},await saved()));
+  await page.locator('[data-action="close-document"]').click();const pdf=await download('[data-design-batch-action="count-pdf"]','workshop-count-letter.pdf');const text=fs.readFileSync(path.join(out,'workshop-count-letter.pdf')).toString('latin1');
+  ok('Count filename identifies the selected customers',pdf.suggestedFilename().includes('Zeta-Sonora-Alfa-Jaguares')&&pdf.suggestedFilename().includes('conteo_taller'));
+  ok('Basic count prints compactly on one Carta portrait page',(text.match(/\/Type \/Page\b/g)||[]).length===1&&text.includes('/MediaBox [0 0 612. 792.]'));
+  ok('Printed count contains quantities and client traceability, without prices or printed identities',text.includes('64')&&text.includes('Zeta Sonora')&&text.includes('Alfa Jaguares')&&!text.includes('PRIVADO-NOMBRE')&&!text.includes('9,876.54')&&!text.includes('INDICACION-PRIVADA'));
+  await download('[data-design-batch-action="count-excel"]','workshop-count.xlsx');
+  const workbook=await page.evaluate(async bytes=>{const wb=new ExcelJS.Workbook();await wb.xlsx.load(new Uint8Array(bytes));return wb.worksheets.map(s=>({name:s.name,rows:s.getSheetValues(),paper:s.pageSetup.paperSize}));},Array.from(fs.readFileSync(path.join(out,'workshop-count.xlsx'))));
+  const doc=workbook.find(s=>s.name==='Documento'),audit=workbook.find(s=>s.name==='Pedidos incluidos'),header=doc.rows.findIndex(r=>r?.[1]==='Producto');
+  ok('Excel preserves the same sorted counts as preview',JSON.stringify(doc.rows.slice(header+1,header+1+basic.rows.length).map(r=>r.slice(1)))===JSON.stringify(basic.rows));
+  ok('Excel includes arrival-ordered customer totals and Carta settings',audit.rows[3][1]==='Zeta Sonora'&&audit.rows[3][3]===9&&audit.rows[4][3]===55&&workbook.every(s=>s.paper===1));
+  ok('Count Excel has neither names sheet nor design images or sales prices',!workbook.some(s=>s.name==='Nombres para diseño'||s.name==='Diseño')&&!JSON.stringify(workbook).includes('PRIVADO-NOMBRE')&&!JSON.stringify(workbook).includes('9876.54'));
+  await page.locator('#pia-count-breakdown').selectOption('color_design');await download('[data-design-batch-action="count-pdf"]','workshop-count-design-letter.pdf');const detailed=fs.readFileSync(path.join(out,'workshop-count-design-letter.pdf')).toString('latin1');ok('Expanded count uses Carta landscape and stays free of personal rows',detailed.includes('/MediaBox [0 0 792. 612.]')&&!detailed.includes('PRIVADO-NOMBRE'));
+  await page.locator('[data-design-batch-action="none"]').click();ok('Empty selection disables compact preview and exports',await page.locator('[data-design-batch-action="count-preview"]').isDisabled()&&await page.locator('[data-design-batch-action="count-pdf"]').isDisabled()&&await page.locator('[data-design-batch-action="count-excel"]').isDisabled());
+  await page.locator('[data-design-batch-action="approved"]').click();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);await context.setOffline(true);await page.reload();await page.locator('[data-screen="taller"]').click();await page.locator('.pia-side-menu [data-work="diseno_lote"]').click();await download('[data-design-batch-action="count-excel"]','workshop-count-offline.xlsx');ok('Installed app reloads with approved defaults and exports offline',await page.locator('#pia-design-batch-total').innerText()==='64');await context.setOffline(false);
+  ok('Counting, grouping, saving revisions and offline exports leave all orders unchanged',JSON.stringify((await saved()).orders)===before);
+  ok('The test never writes to a real backend or raises JavaScript errors',cloud.length===0&&errors.length===0);fs.writeFileSync(path.join(out,'workshop-count-browser-checks.json'),JSON.stringify({passed:checks.length,checks,errors},null,2));console.log(JSON.stringify({passed:checks.length,area:'workshop-count-browser',errors}));
+ }finally{await browser?.close();server.kill();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

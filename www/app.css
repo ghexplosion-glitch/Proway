@@ -372,6 +372,14 @@ html{color-scheme:light}body{margin:0;background:light-dark(#eef1f4,#141b22);fon
 #pia-offline-app .pia-design-batch .pia-batch-check small{display:block;margin-top:5px;line-height:1.5}
 #pia-offline-app .pia-design-batch-order .pia-doc-table{min-width:760px}
 #pia-offline-app .pia-design-batch-order .pia-doc-table th,#pia-offline-app .pia-design-batch-order .pia-doc-table td{overflow-wrap:normal;word-break:normal}
+#pia-offline-app .pia-count-totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0 8px}
+#pia-offline-app .pia-count-totals>div{padding:12px 9px;border:1px solid var(--pia-line);border-radius:10px;background:var(--pia-paper);min-width:0}
+#pia-offline-app .pia-count-totals span{display:block;font-size:13px}
+#pia-offline-app .pia-count-totals strong{display:block;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:5px}
+#pia-offline-app .pia-count-totals .pia-count-grand{background:#e2f3e8;border-color:#a8d6b8;color:#17412b}
+#pia-offline-app .pia-count-table .pia-doc-table td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+#pia-offline-app #pia-design-batch-full>summary{font-size:15px;font-weight:600;line-height:1.5}
+@media(min-width:700px){#pia-offline-app .pia-count-totals{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
 #pia-offline-app .pia-individual-prices{border:1px solid var(--pia-line);border-radius:12px;padding:13px;margin:16px 0;min-width:0}
 #pia-offline-app .pia-individual-prices>summary{font-size:15px;font-weight:600}
