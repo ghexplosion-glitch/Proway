@@ -622,6 +622,18 @@ html{color-scheme:light}body{margin:0;background:light-dark(#eef1f4,#141b22);fon
 @media(max-width:420px){.pia-delivery-bar{padding:0 14px 12px}.pia-delivery-dialog{padding:18px}.pia-delivery-dialog-actions{flex-direction:column}}
 @media(max-width:370px){.pia-delivery-bar{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:1000px){.pia-delivery-bar{grid-template-columns:180px minmax(220px,340px) 1fr;align-items:center}.pia-delivery-bar small{grid-column:auto}}
+/* Keep the delivery bar in the desktop grid so the main content starts below the status. */
+@media(min-width:1000px){
+ #pia-offline-app{grid-template-rows:repeat(5,auto) minmax(0,1fr)}
+ #pia-offline-app>.pia-header{grid-row:1}
+ #pia-offline-app>.pia-connect{grid-row:2}
+ #pia-offline-app>.pia-order-picker{grid-row:3}
+ #pia-offline-app>.pia-delivery-bar{grid-column:2;grid-row:4}
+ #pia-offline-app>.pia-installbar{grid-row:5}
+ #pia-offline-app>#pia-main{grid-row:6}
+ #pia-offline-app>.pia-nav{grid-row:1/7}
+ #pia-offline-app>#pia-feedback{grid-column:2;grid-row:7}
+}
 
 @media(min-width:1200px){#pia-offline-app .pia-document-content .pia-labels,#pia-offline-app .pia-work-content .pia-labels{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
