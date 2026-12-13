@@ -21,7 +21,7 @@ try{
  const withModel=await saved();withModel.orders[0].rows=r.rows;withModel.orders[1].rows=[{...r.rows[0],id:31,printed:'Otro cliente · #09',qty:2}];await restore(withModel);const before=await saved(),baseline=JSON.stringify(before.orders),expected=P.sorted(r.rows).map(x=>x.printed);
  const visits=[['pedido',null,'pedido'],['cobro',null,'cotizacion'],['taller','diseño','diseño'],['taller','costura','costura'],['taller','empaque','empaque'],['taller','etiquetas','etiquetas_lote'],['taller','envío','envío']];
  for(const [screen,dept,source] of visits){
-  await page.locator('[data-screen="'+screen+'"]').click();if(dept)await page.locator('.pia-side-menu [data-work="'+dept+'"]').click();
+  await page.locator('[data-screen="'+screen+'"]').click();if(dept)await page.locator('.pia-side-menu [data-work="'+dept+'"]').click();if(source==='etiquetas_lote')await page.locator('#pia-labels-mode').selectOption('product');
   await page.locator('[data-action="preview-document"]').click();await page.locator('.pia-doc-sheet').waitFor();await page.screenshot({path:path.join(out,source+'-preview.png'),fullPage:true});
   if(source==='cotizacion')ok('Client preview uses consecutive rows and size/person order',JSON.stringify(await page.locator('.pia-quote-review-item dd:nth-of-type(2)').allTextContents())===JSON.stringify(expected)&&(await page.locator('.pia-quote-review-header strong').first().innerText()).startsWith('1. '));
   await download('[data-action="run-export"]',source+'.pdf');const rev=(await saved()).revisions.at(-1);let rows=rev.data.rows;
