@@ -28,7 +28,7 @@ function letterPdf(file,pages,labels){
   await page.evaluate(state=>ProwayPlatform.validateState(state),fixture);
   await page.locator('[data-screen="dinero"]').click();await page.locator('[data-money="respaldo"]').click();await page.locator('#pia-restore-file').setInputFiles({name:'labels-fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(fixture))});await page.locator('[data-action="restore-data"]').click();
   const originalOrders=structuredClone((await saved()).orders);
-  await page.locator('[data-screen="taller"]').click();await page.locator('[data-work="etiquetas"]').click();await page.locator('[data-labels-action="all"]').click();
+  await page.locator('[data-screen="taller"]').click();await page.locator('[data-work="etiquetas"]').click();await page.locator('#pia-labels-mode').selectOption('product');await page.locator('[data-labels-action="all"]').click();
   ok('All 62 labels are visible in the app before exporting',await page.locator('.pia-label[data-label-index]').count()===62&&await page.locator('.pia-label[data-label-index]').last().isVisible());
   ok('Complete preview is already expanded',await page.locator('details[open]>summary').filter({hasText:'Ver todas las etiquetas'}).count()===1);
   ok('Two numbered Carta pages include both clients',await page.locator('.pia-label-page').count()===2&&(await page.locator('.pia-label').first().innerText()).includes('LUISA PRUEBA')&&(await page.locator('.pia-label').last().innerText()).includes('ANA PRUEBA')&&(await page.locator('.pia-label').last().innerText()).includes('Etiqueta 27'));

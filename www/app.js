@@ -435,7 +435,7 @@
   // The installed app persists one local workspace; quoted versions remain immutable.
   let appReady=false, restoreStage=null, importedSheets=[], selectedSheet=0, sharedRevision=null, cancelStage=null, checkpointList=null;
   const profile={id:crypto.randomUUID(),name:'Proway'};
-  function serializeState(){return {schemaVersion:1,appVersion:'1.22.0',profile:{...profile},...(quoteBrand?{quoteBrand:{...quoteBrand}}:{}),designs,expenses,activeOrderId:o().id,orders,basePrice,productPrices:{...productPrices},cutPrice,rates,shortCosts,issuer,calendar,isrControl,revisions,jobs,exportsMade,activity,nextId,savedAt:new Date().toISOString()};}
+  function serializeState(){return {schemaVersion:1,appVersion:'1.23.0',profile:{...profile},...(quoteBrand?{quoteBrand:{...quoteBrand}}:{}),designs,expenses,activeOrderId:o().id,orders,basePrice,productPrices:{...productPrices},cutPrice,rates,shortCosts,issuer,calendar,isrControl,revisions,jobs,exportsMade,activity,nextId,savedAt:new Date().toISOString()};}
   function restoreState(s){
     if(s.profile?.id!==profile.id){ProwayQuickQuote.reset();bulkPriceDrafts.clear();ProwayDesignBatch.reset();ProwayPersonOrder.reset();ProwayOrderDesigns.reset();ProwayFinance.reset();}
     ProwayPlatform.validateState(s);quoteBrand=s.quoteBrand?{...s.quoteBrand}:null;
@@ -646,8 +646,8 @@
       const inputs=ProwayPersonOrder.buildRows(draft,{products,cuts,sizes}),sourceIds=new Set((draft.originalRows||[]).map(x=>x.id));
       if(orders.reduce((n,order)=>n+order.rows.length,0)-sourceIds.size+inputs.length>10000)throw Error('Esta base admite hasta 10,000 renglones de prendas. No se guardaron cambios.');
       const result={editing:!!draft.editing,rows:inputs.length,garments:inputs.reduce((n,x)=>n+x.qty,0),printed:ProwayPersonOrder.printingText(draft)||'Persona sin nombre'};
-      const edited=inputs.map(input=>{
-        if(input.id===undefined)return input;
+      const edited=inputs.map(({priceSource,...input})=>{
+        if(input.id===undefined){const source=priceSource!==undefined?draft.originalRows?.find(row=>row.id===priceSource):null;return source&&source.product===input.product?{...input,special:source.priceMode===undefined?unitPrice(source):source.special,priceMode:source.priceMode||'manual'}:input;}
         const original=r.rows.find(row=>row.id===input.id),{special,...fields}=input;let next={...original,...fields};
         if(original.product!==next.product&&['auto','pending'].includes(original.priceMode))next=ProwayPricing.capture(next,productPrices);
         return next;

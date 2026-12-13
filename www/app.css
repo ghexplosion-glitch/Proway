@@ -400,6 +400,14 @@ html{color-scheme:light}body{margin:0;background:light-dark(#eef1f4,#141b22);fon
 #pia-offline-app .pia-person-order input,#pia-offline-app .pia-person-order select,#pia-offline-app .pia-person-order textarea{display:block;margin-top:6px}
 #pia-offline-app .pia-person-item{border:1px solid var(--pia-line);border-radius:12px;padding:12px;margin:12px 0;min-width:0}
 #pia-offline-app .pia-person-item h4{margin:0 0 12px;font-size:15px;font-weight:600}
+#pia-offline-app .pia-person-item-heading{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+#pia-offline-app .pia-person-item-heading h4{margin:0;min-width:0}
+#pia-offline-app .pia-person-mark{display:flex;align-items:center;justify-content:center;min-width:48px;min-height:48px;cursor:pointer}
+#pia-offline-app .pia-person-item-heading input[type=checkbox]{margin:0;flex-shrink:0;width:24px;height:24px}
+#pia-offline-app .pia-person-article-design{margin:14px 0;padding:12px;border:1px solid #a8d6b8;border-radius:10px;background:#eaf7ee}
+#pia-offline-app #pia-person-design-batch{padding:12px;border:1px solid var(--pia-line);border-radius:10px;margin:12px 0;background:#fff}
+#pia-offline-app #pia-person-design-batch>summary{font-weight:600}
+#pia-offline-app #pia-person-design-count{margin-top:10px;font-weight:600}
 #pia-offline-app .pia-person-item details{margin-top:12px}
 #pia-offline-app .pia-person-item .pia-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 #pia-offline-app .pia-person-notes{margin:14px 0}
