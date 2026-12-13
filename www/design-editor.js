@@ -31,7 +31,7 @@
   root.addEventListener('change',async e=>{if(e.target.dataset.designName){pending=null;return;}if(!e.target.dataset.primaryDesignName)return;const s=app.getState(),r=s.orders.find(o=>o.id===s.activeOrderId);try{const result=await app.mutateOrderDesign({profileId:s.profile.id,orderId:r.id,source:source(r),designId:'primary',action:'rename-primary',name:e.target.value});ProwayOrderDesigns.refresh(s);app.repaint();const card=root.querySelector('[data-order-design="'+CSS.escape(result.designId)+'"]');card?.scrollIntoView({block:'nearest'});card?.querySelector('input[data-design-name]')?.focus({preventScroll:true});app.announce('Nombre del diseño actualizado y prendas vinculadas conservadas.');}catch(err){app.repaint();app.announce(err.message);}});
   root.addEventListener('click',async e=>{
    const b=e.target.closest('button');if(!b||b.disabled)return;
-   if(b.dataset.pedidoJump){const target=b.dataset.pedidoJump;jump(target==='personas'?'#pia-person-list':target==='datos'?'#pia-order-data':'#pia-order-review');if(target==='personas')root.querySelector('#pia-person-search')?.focus({preventScroll:true});return;}
+   if(b.dataset.pedidoJump){const target=b.dataset.pedidoJump;jump(target==='personas'?'#pia-person-list':target==='datos'?'#pia-order-data':target==='productos'?'#pia-person-order':'#pia-order-review');if(target==='personas')root.querySelector('#pia-person-search')?.focus({preventScroll:true});return;}
    if(!b.dataset.designEditorAction&&!b.dataset.designRemove)return;e.stopImmediatePropagation();
    const s=app.getState(),r=s.orders.find(o=>o.id===s.activeOrderId),id=b.dataset.editorDesign||b.dataset.designRemove,action=b.dataset.designEditorAction||'remove';
    try{

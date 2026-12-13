@@ -1,3 +1,4 @@
+const {openSection}=require('./order-editor.cjs');
 const {addGarment}=require('./order-editor.cjs');
 const {chromium}=require('playwright');
 const {spawn}=require('node:child_process');
@@ -64,7 +65,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
     await click('open-backup');const badRevision=structuredClone(restored);badRevision.revisions[0].id='<img onerror=alert(1)>';
     await app.locator('#pia-restore-file').setInputFiles({name:'invalid-history.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(badRevision))});await pause(100);
     ok('Invalid document history rejected without replacing workspace',(await text()).includes('No se importó el archivo')&&(await saved()).profile.id===profileId);
-    await app.locator('#pia-order').selectOption(String(after.orders.length-1));await nav('pedido');await fill('#pia-address','Dirección de prueba');await app.locator('#pia-data-ok').check();
+    await app.locator('#pia-order').selectOption(String(after.orders.length-1));await nav('pedido');await openSection(page,'pia-order-data');await fill('#pia-address','Dirección de prueba');await app.locator('#pia-data-ok').check();
     await nav('cobro');await app.locator('[data-action="approve-quote"]').click();await app.locator('#pia-payment-ok').check();
     await nav('taller');await app.locator('[data-work="diseño"]').click();
     ok('Production cannot start before approving actual design',await app.locator('[data-action="start"]').isDisabled());await app.locator('#pia-design-ok').check();await click('start');

@@ -1,3 +1,4 @@
+const {openSection}=require('./order-editor.cjs');
 const {chromium}=require('playwright'),{spawn}=require('node:child_process'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'test-results','person-designs');fs.mkdirSync(out,{recursive:true});const checks=[],ok=(name,value)=>{assert(value,name);checks.push(name);};
 (async()=>{const port=4422,server=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env,PORT:String(port)}});await new Promise(r=>server.stdout.once('data',r));let browser,page;
@@ -5,7 +6,7 @@ try{
  browser=await chromium.launch({headless:true,executablePath:process.env.PROWAY_CHROME});const ctx=await browser.newContext({viewport:{width:390,height:1050},acceptDownloads:true}),errors=[],cloud=[];page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await ctx.route('https://*.supabase.co/**',r=>{cloud.push(r.request().url());return r.abort();});await page.goto('http://localhost:'+port);await page.locator('[data-action="new-order"]').waitFor();
  const saved=async()=>{await page.evaluate(()=>ProwayPlatform.flush());return page.evaluate(()=>ProwayPlatform.readAux('current').then(r=>r.state));};
  const item=n=>page.locator('[data-person-item]').nth(n),input=(n,key)=>item(n).locator('[data-person-item-field="'+key+'"]');
- const openBatch=async()=>{if(!await page.locator('#pia-person-design-batch').evaluate(e=>e.open))await page.locator('#pia-person-design-batch>summary').click();};
+ const openBatch=async()=>{await openSection(page,'pia-person-common');if(!await page.locator('#pia-person-design-batch').evaluate(e=>e.open))await page.locator('#pia-person-design-batch>summary').click();};
  const download=async(selector,file)=>{const wait=page.waitForEvent('download');await page.locator(selector).click();const d=await wait;await d.saveAs(path.join(out,file));return path.join(out,file);};
  const commit=async()=>{await page.locator('#pia-person-form [type=submit]').click();await page.waitForFunction(()=>!document.getElementById('pia-feedback').hidden&&document.getElementById('pia-feedback').textContent.includes(' actualizado: '));};
  const fixture=await saved(),day=fixture.savedAt.slice(0,10),row=(id,product,qty,design,special)=>({id,product,qty,design,special,priceMode:'manual',size:'M',cut:'Mujer',printed:'ANA · #00',color:'Azul',placement:'Conservar observación'});
