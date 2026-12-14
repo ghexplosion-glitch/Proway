@@ -50,7 +50,7 @@ try{
  await choose('C2');ok('Selecting the search result opens the existing order and clears the search',(await saved()).activeOrderId==='C2'&&await page.locator('#pia-order-search').inputValue()===''&&model.writes===0);
  await page.locator('#pia-order-search').fill('archivo no encontrado');ok('No-result search cannot select a different order',await page.locator('#pia-order').isDisabled()&&(await saved()).activeOrderId==='C2');
  await page.locator('#pia-order-search').fill('archivado');await choose('C3');ok('Archived records are discoverable without restoring or editing them',(await saved()).orders.find(o=>o.id==='C3').quoteStatus==='discarded'&&await page.locator('#pia-order-scope').inputValue()==='all');
- await page.locator('#pia-order-search').fill('C2');await choose('C2');await page.locator('[data-screen="pedido"]').click();await page.locator('h2').click();await page.evaluate(()=>document.activeElement.blur());
+ await page.locator('#pia-order-search').fill('C2');await choose('C2');await page.locator('[data-screen="pedido"]').click();await page.locator('#pia-main h2').click();await page.evaluate(()=>document.activeElement.blur());
  // A background pull starts, then the mobile user opens a native size selector.
  model.orders[0].data.contact='Cambio remoto ficticio';model.orders[0].version++;
  const pull=delayNext('sync');await page.evaluate(()=>{window.__pullDone=false;ProwayCollaboration.sync().then(()=>window.__pullDone=true);});await pull.started;

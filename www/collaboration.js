@@ -80,24 +80,36 @@
     const scope='proway-equipo-'+chosen.id+'-'+user.id+'-'+snapshot.role;
     const cached=await ProwayPlatform.switchScope(scope),savedMeta=await ProwayPlatform.readAux();
     const guest=legacy;
-    meta=savedMeta&&savedMeta.userId===user.id&&savedMeta.role===snapshot.role?savedMeta:{workspace:chosen.id,userId:user.id,role:snapshot.role,bases:{},settingsBase:null,pending:{},conflicts:{},events:[],migrationCandidate:snapshot.role==='admin'&&guest?.orders.some(o=>o.rows.length)?C.clone(guest):null};
+    const cachedAccount=!!(cached&&savedMeta&&savedMeta.userId===user.id&&savedMeta.workspace===chosen.id&&savedMeta.role===snapshot.role);
+    meta=cachedAccount?savedMeta:{workspace:chosen.id,userId:user.id,role:snapshot.role,bases:{},settingsBase:null,pending:{},conflicts:{},events:[],migrationCandidate:snapshot.role==='admin'&&guest?.orders.some(o=>o.rows.length)?C.clone(guest):null};
     meta.displayName=snapshot.displayName;meta.name=snapshot.name;meta.email=user.email;
     bridge.setRole(meta.role);lock(false);ProwayPlatform.bindState(bridge.getState);
     const current=cached||bridge.emptyState();if(cached)bridge.apply(cached,{restoreSelection:true});
-    hooks();await receive(snapshot,current);saveDescriptor();await sync();info('Sesión lista. Los pedidos se comparten al recuperar internet.');if(opened)paint();
+    hooks();await receive(snapshot,current,{preserveLocal:cachedAccount});saveDescriptor();await sync();info('Sesión lista. Los pedidos se comparten al recuperar internet.');if(opened)paint();
   }
-  async function receive(snapshot,current=bridge.getState()){
+  async function receive(snapshot,current=bridge.getState(),{preserveLocal=true}={}){
     if(snapshot.role!==meta.role){lock(true);throw Error('Cambió tu departamento. Cierra sesión y entra de nuevo para actualizar los permisos.');}
+    // A user action may finish in the time between requesting a snapshot and
+    // receiving it (before the debounced IndexedDB save). Include that local
+    // edit/outbox before rebuilding any of the orders from the server bases.
+    // A first login has no account data yet; never upload the guest placeholders.
+    if(preserveLocal)meta=C.prepare(meta,current,uuid);
     for(const item of snapshot.orders){
       if(meta.conflicts[item.id])continue;
       const old=meta.bases[item.id],local=current.orders.find(o=>o.id===item.id);
+      if(C.pullConflict(meta.pending[item.id],item.data)){
+        meta.conflicts[item.id]={conflict:true,id:item.id,version:item.version,data:C.clone(item.data),message:'El pedido cambió en otro equipo mientras se guardaba tu captura. Revisa ambas copias.'};continue;
+      }
       const merged=old?C.rebase(local,old.data,item.data):item.data;
       meta.bases[item.id]={data:C.clone(item.data),version:item.version};
       if(!C.equal(merged,item.data))meta.pending[item.id]={...(meta.pending[item.id]||{}),desired:merged};else delete meta.pending[item.id];
     }
     if(snapshot.settings){
-      if(!meta.conflicts.settings){const merged=meta.settingsBase?C.rebase(C.settings(current),meta.settingsBase.data,snapshot.settings):snapshot.settings;meta.settingsBase={data:snapshot.settings,version:snapshot.settingsVersion};
-        if(meta.role==='admin'&&!C.equal(merged,snapshot.settings))meta.pending.settings={...(meta.pending.settings||{}),desired:merged};else delete meta.pending.settings;}
+      if(!meta.conflicts.settings){
+        if(C.pullConflict(meta.pending.settings,snapshot.settings))meta.conflicts.settings={conflict:true,id:'settings',version:snapshot.settingsVersion,data:C.clone(snapshot.settings),message:'La configuración cambió en otro equipo. Revisa ambas copias.'};
+        else{const merged=meta.settingsBase?C.rebase(C.settings(current),meta.settingsBase.data,snapshot.settings):snapshot.settings;meta.settingsBase={data:snapshot.settings,version:snapshot.settingsVersion};
+          if(meta.role==='admin'&&!C.equal(merged,snapshot.settings))meta.pending.settings={...(meta.pending.settings||{}),desired:merged};else delete meta.pending.settings;}
+      }
     }
     meta.events=snapshot.events;meta.lastSynced=new Date().toISOString();
     const state=C.stateFrom(current,meta);meta=C.prepare(meta,state,uuid);await persist(state);

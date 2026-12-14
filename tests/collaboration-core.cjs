@@ -46,4 +46,14 @@ const localNamedDesign={...legacyDesignLocal,additionalDesigns:[{id:'D-local',na
 const separateRemoteEdit={...legacyDesignBase,rows:[{id:1,qty:2}]};
 const combinedLegacyEdit=C.rebase(localNamedDesign,legacyDesignBase,separateRemoteEdit);
 assert(combinedLegacyEdit.rows[0].qty===2&&combinedLegacyEdit.additionalDesigns[0].id==='D-local','A real offline design survives alongside a separate remote garment edit');
-console.log('Synchronization rules: 30 checks passed');
+const justSaved={...structuredClone(fresh),activeOrderId:'C-NEW',orders:[{...structuredClone(order),contact:'Capturado durante la descarga'},{id:'C-NEW',name:'Otro pedido local',rows:[]}]};
+const localOutbox=C.prepare(fromServer,justSaved,uuid);
+const rebasedView=C.stateFrom(justSaved,localOutbox);
+assert.equal(rebasedView.orders.find(r=>r.id==='C1').contact,'Capturado durante la descarga','A pull rebuild includes a just-saved edit before its debounced IndexedDB write');
+assert.equal(rebasedView.activeOrderId,'C-NEW','The local active folio is preserved during sync');
+assert(rebasedView.orders.some(r=>r.id==='C-NEW'),'A newly created local order is retained in the outbox while a pull is in flight');
+assert(!C.pullConflict(localOutbox.pending.C1,{...order,phone:'Other field'}),'A delayed pull permits an independent remote field');
+assert(C.pullConflict(localOutbox.pending.C1,{...order,contact:'Different remote value'}),'A delayed pull that edits the same field requires review');
+assert(!C.pullConflict(localOutbox.pending.C1,{...order,contact:'Capturado durante la descarga'}),'The same value received from the server is not a conflict');
+assert(C.pullConflict(localOutbox.pending['C-NEW'],{id:'C-NEW',name:'Different new order',rows:[]}),'An unexpected collision of newly created folios does not overwrite either copy');
+console.log('Synchronization rules: 37 checks passed');
