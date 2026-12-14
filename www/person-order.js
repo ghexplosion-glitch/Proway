@@ -18,7 +18,7 @@
   const hasIdentity=d=>Object.hasOwn(d,'person');
   const printText=d=>hasIdentity(d)&&!d.personalize?'':printingText(d);
   const personText=d=>String(d.person||'').trim()||printingText(d);
-  function printSummary(d){if(!hasIdentity(d))return printingText(d);if(!d.personalize)return 'Sin nombre ni número impreso';const texts=new Set(d.items.map(i=>i.printed||''));if(texts.size<=1)return [...texts][0]||printText(d)||'Sin nombre ni número impreso';const printed=totals(d.items.filter(i=>i.printed)).total,total=totals(d.items).total;return printed+' '+(printed===1?'prenda':'prendas')+' con nombre o número · '+(total-printed)+' sin personalizar';}
+  function printSummary(d){if(!hasIdentity(d))return printingText(d);if(!d.personalize)return 'Sin nombre ni número impreso';const texts=new Set(d.items.map(i=>i.printed||''));if(texts.size<=1)return d.items.length?([...texts][0]||'Sin nombre ni número impreso'):(printText(d)||'Sin nombre ni número impreso');const printed=totals(d.items.filter(i=>i.printed)).total,total=totals(d.items).total;return printed+' '+(printed===1?'prenda':'prendas')+' con nombre o número · '+(total-printed)+' sin personalizar';}
   const rowPerson=r=>String(r.person||r.printed||'').trim();
   const recipientKey=value=>String(value||'').trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('es-MX');
   function splitPrintingText(value){
