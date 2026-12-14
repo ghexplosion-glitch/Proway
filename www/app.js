@@ -1,6 +1,7 @@
 (() => {
   const root = document.getElementById('proway-pedidos-preview');
-  const main = root.querySelector('#pia-main'), picker = root.querySelector('#pia-order'), feedback = root.querySelector('#pia-feedback');
+  const main = root.querySelector('#pia-main'), picker = root.querySelector('#pia-order'), feedback = root.querySelector('#pia-feedback'), orderSearch=root.querySelector('#pia-order-search'), orderSearchResult=root.querySelector('#pia-order-search-result');
+  let pickerMarkup='';
   const logoSource = root.querySelector('#pia-proway-logo').src;
   const importedSource = {sonora:[],rates:[]};
   let demoDay = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -75,12 +76,32 @@
   function visibleOrders(){return ordered().filter(r=>orderScope==='all'||orderScope==='collect'?(orderScope==='all'||ProwayLifecycle.active(r)&&r.confirmed&&balance(r)>.005):ProwayLifecycle.active(r)&&!r.delivered&&!isClosed(r));}
   function canDeliver(){return !collaborationLocked&&!sharedRevision&&!clientView&&!clientQuote&&ProwayLifecycle.deliveryAllowed(o(),accessRole||'admin');}
   function canCorrectDelivery(){return !collaborationLocked&&!sharedRevision&&!clientView&&!clientQuote&&ProwayLifecycle.active(o())&&o().delivered&&(!accessRole||['admin','envio'].includes(accessRole));}
-  function pickerUpdate(){const list=visibleOrders();picker.disabled=!list.length;picker.innerHTML=!list.length?'<option selected>Sin pedidos en esta vista · consulta Historial</option>':list.map(r=>'<option value="'+orders.indexOf(r)+'" '+(r.id===o().id?'selected':'')+'>'+esc(entryLabel(r))+esc(r.name)+' · '+esc(r.id)+(r.delivered?(isClosed(r)?' · cerrado':' · entregado / por cobrar'):r.quoteStatus==='discarded'?' · descartada':r.quoteStatus==='cancelled'?' · cancelado':'')+'</option>').join('');
+  function pickerUpdate(){
+    const query=orderSearch.value.trim(),search=searchOrders(query),list=query?search.orders:visibleOrders();
+    const selectedHere=list.some(r=>r.id===o().id),hasResults=list.length>0;
+    const label=query?'Elige un resultado de búsqueda':'El pedido actual no está en esta vista';
+    const options=(!hasResults?'<option value="" selected disabled>'+esc(query?'No se encontraron pedidos':'Sin pedidos en esta vista · consulta Historial')+'</option>':(!selectedHere?'<option value="" selected disabled>'+esc(label)+'</option>':'')+list.map(r=>'<option data-order-id="'+esc(r.id)+'" value="'+orders.indexOf(r)+'" '+(r.id===o().id?'selected':'')+'>'+esc(entryLabel(r))+esc(r.name)+' · '+esc(r.id)+(r.delivered?(isClosed(r)?' · cerrado':' · entregado / por cobrar'):r.quoteStatus==='discarded'?' · descartada':r.quoteStatus==='cancelled'?' · cancelado':'')+'</option>').join(''));
+    // Do not replace a native select or its options when the list did not change.
+    if(options!==pickerMarkup){picker.innerHTML=options;pickerMarkup=options;}
+    const value=selectedHere?String(orders.indexOf(o())):'';if(picker.value!==value)picker.value=value;
+    picker.disabled=!hasResults;
+    orderSearchResult.hidden=!query;const detail=hasResults?(search.partial?'Coincidencias parciales: ':'Resultados: ')+list.length+' · elige un pedido de la lista.':'Sin coincidencias. Prueba una palabra del nombre o el folio.';if(orderSearchResult.textContent!==detail)orderSearchResult.textContent=detail;
     const scope=root.querySelector('#pia-order-scope');if(scope){scope.value=orderScope;scope.querySelector('[value=collect]').hidden=!isAdmin();}
     const bar=root.querySelector('.pia-delivery-bar'),action=root.querySelector('#pia-delivery-action'),entry=root.querySelector('#pia-order-entry');
     if(bar)bar.hidden=!!utility||clientView||clientQuote||!!sharedRevision;
     if(action){action.dataset.deliveryOpen=o().id;action.textContent=o().delivered?'Corregir entrega':'Marcar pedido como entregado';action.hidden=Boolean(accessRole&&!['admin','envio'].includes(accessRole))||!ProwayLifecycle.active(o())||!qty(o());action.disabled=o().delivered?!canCorrectDelivery():!canDeliver();action.title=action.disabled?'Revisa la cotización. Envío requiere empaque validado.':'';}
     if(entry){const t=ProwaySyncCore.entryTime(o());entry.textContent=entryLabel(o())+(t===null?'Fecha de entrada anterior sin registrar':'Entrada: '+new Date(t).toLocaleDateString('es-MX',{timeZone:'America/Mexico_City'}));}
+  }
+  function searchOrders(query){
+    const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es-MX').trim();
+    const terms=normalize(query).split(/\s+/).filter(Boolean),all=ordered();
+    if(!terms.length)return {orders:all,partial:false};
+    const matches=(r,predicate)=>predicate(terms.map(term=>normalize(r.name+' '+r.id).includes(term)));
+    const exact=all.filter(r=>matches(r,a=>a.every(Boolean)));
+    // A short alternate name still surfaces a candidate, without claiming it
+    // is an exact match (e.g. "Torneo 2026" versus "Pedido torneo").
+    const partial=exact.length===0&&terms.length>1?all.filter(r=>matches(r,a=>a.some((ok,i)=>ok&&terms[i].length>=2))):[];
+    return {orders:exact.length?exact:partial,partial:!!partial.length};
   }
   function announce(text){feedback.textContent=text;feedback.hidden=false;}
   function record(action,section='pedido',r=o()){activity.push({client:r.id,action,section,time:new Date().toLocaleTimeString('es-MX',{timeZone:'America/Mexico_City',hour:'2-digit',minute:'2-digit'})});if(appReady)ProwayPlatform.changed();}
@@ -334,7 +355,7 @@
     demoDay=ProwayLifecycle.today();
     if(!viewingCompleted&&!utility&&orderScope==='pending'&&(isClosed(o())||o().delivered)&&['inicio','pedido','cobro','taller'].includes(screen)){const next=ordered().find(r=>ProwayLifecycle.active(r)&&!r.delivered&&!isClosed(r));if(next)selected=orders.indexOf(next);}
     if(!isAdmin()){if(['cobro','tablas','dinero'].includes(screen)){screen='taller';workshop=roleWork[accessRole]||'costura';}if(utility&&!allowedSource(utility.source))utility={mode:'preview',source:'listado'};}
-    const scope=[selected,utility?utility.mode+':'+utility.source:screen+':'+(screen==='taller'?workshop:screen==='tablas'?table:screen==='dinero'?moneyTab:historyTab),clientView,clientQuote].join('|');
+    const scope=[o().id,utility?utility.mode+':'+utility.source:screen+':'+(screen==='taller'?workshop:screen==='tablas'?table:screen==='dinero'?moneyTab:historyTab),clientView,clientQuote].join('|');
     const same=scope===lastScope;
     const detailKey=d=>(d.closest('.pia-row-item')?.dataset.rowKey||d.closest('.pia-person-item')?.dataset.personItem||d.closest('[data-person-group]')?.dataset.personGroup||'')+':'+(d.querySelector(':scope > summary')?.textContent||'').split(' · ')[0];
     const scrollPositions=new Map(same?[...main.querySelectorAll('[data-scroll-key]')].map(el=>[el.dataset.scrollKey,[el.scrollTop,el.scrollLeft]]):[]);
@@ -401,8 +422,9 @@
     if(target){const button=main.querySelector('[data-work="'+target+'"]');if(button&&!button.disabled)button.click();}
   });
   main.addEventListener('pointercancel',()=>{touchStart=null;});
-  root.querySelector('#pia-order-scope').addEventListener('change',e=>{orderScope=['pending','collect','all'].includes(e.target.value)?e.target.value:'pending';if(!isAdmin()&&orderScope==='collect')orderScope='pending';pendingView=orderScope==='all'?'all':orderScope==='collect'?'collect':'work';viewingCompleted=false;const list=visibleOrders();if(list.length&&!list.some(r=>r.id===o().id))selected=orders.indexOf(list[0]);if(o().delivered){viewingCompleted=true;}utility=null;screen='inicio';render();});
-  picker.addEventListener('change',()=>{selected=Number(picker.value);viewingCompleted=isClosed(o())||o().delivered;clientView=false;clientQuote=false;if(utility)utility=utility.mode==='import'?{mode:'import'}:{mode:utility.mode,source:utility.source};resultMessage='';feedback.hidden=true;render();});
+  orderSearch.addEventListener('input',()=>pickerUpdate());
+  root.querySelector('#pia-order-scope').addEventListener('change',e=>{orderSearch.value='';orderScope=['pending','collect','all'].includes(e.target.value)?e.target.value:'pending';if(!isAdmin()&&orderScope==='collect')orderScope='pending';pendingView=orderScope==='all'?'all':orderScope==='collect'?'collect':'work';viewingCompleted=false;const list=visibleOrders();if(list.length&&!list.some(r=>r.id===o().id))selected=orders.indexOf(list[0]);if(o().delivered){viewingCompleted=true;}utility=null;screen='inicio';render();});
+  picker.addEventListener('change',()=>{const id=picker.selectedOptions[0]?.dataset.orderId,at=orders.findIndex(r=>r.id===id);if(at<0){pickerUpdate();return;}selected=at;if(!visibleOrders().some(r=>r.id===id))orderScope='all';orderSearch.value='';viewingCompleted=isClosed(o())||o().delivered||!ProwayLifecycle.active(o());clientView=false;clientQuote=false;if(utility)utility=utility.mode==='import'?{mode:'import'}:{mode:utility.mode,source:utility.source};resultMessage='';feedback.hidden=true;render();});
   root.addEventListener('change',async e=>{const x=e.target,id=x.id,r=o();feedback.hidden=true;if(await handlePlatformChange(x))return;
     if(await handleOperationsChange(x))return;
     if(id==='pia-name'){if(!x.isConnected)return;try{const result=await renameOrder({profileId:profile.id,orderId:r.id,sourceName:r.name,name:x.value});announce(result.changed?'Nombre del pedido actualizado: '+result.name+'.':'El nombre ya estaba guardado.');}catch(err){render();announce(err.message);}return;}
@@ -444,7 +466,7 @@
   // The installed app persists one local workspace; quoted versions remain immutable.
   let appReady=false, restoreStage=null, importedSheets=[], selectedSheet=0, sharedRevision=null, cancelStage=null, checkpointList=null;
   const profile={id:crypto.randomUUID(),name:'Proway'};
-  function serializeState(){return {schemaVersion:1,appVersion:'1.25.0',profile:{...profile},...(quoteBrand?{quoteBrand:{...quoteBrand}}:{}),designs,expenses,activeOrderId:o().id,orders,basePrice,productPrices:{...productPrices},cutPrice,rates,shortCosts,issuer,calendar,isrControl,revisions,jobs,exportsMade,activity,nextId,savedAt:new Date().toISOString()};}
+  function serializeState(){return {schemaVersion:1,appVersion:'1.25.1',profile:{...profile},...(quoteBrand?{quoteBrand:{...quoteBrand}}:{}),designs,expenses,activeOrderId:o().id,orders,basePrice,productPrices:{...productPrices},cutPrice,rates,shortCosts,issuer,calendar,isrControl,revisions,jobs,exportsMade,activity,nextId,savedAt:new Date().toISOString()};}
   function restoreState(s){
     if(s.profile?.id!==profile.id){ProwayQuickQuote.reset();bulkPriceDrafts.clear();ProwayDesignBatch.reset();ProwayPersonOrder.reset();ProwayOrderDesigns.reset();ProwayFinance.reset();}
     ProwayPlatform.validateState(s);quoteBrand=s.quoteBrand?{...s.quoteBrand}:null;
@@ -588,7 +610,7 @@
   function departmentHome(){const r=o(),queue=ordered().filter(j=>ProwayLifecycle.active(j)&&qty(j)>0&&!j.delivered&&(accessRole==='consulta'||ProwayLifecycle.nextStage(j)?.department===(roleWork[accessRole]||'costura'))),alerts=ProwayLifecycle.alerts(queue,businessDue,demoDay);return heading('Mi departamento','El mismo pedido, con permisos para tu área.')+'<section class="pia-panel"><h3>Mis trabajos pendientes · '+queue.length+'</h3>'+queue.map(j=>'<button type="button" class="pia-pending-job" data-open-job="'+esc(j.id)+'" data-open-area="taller" data-open-dept="'+esc(roleWork[accessRole]||'costura')+'"><strong>'+esc(j.name)+'</strong><small>'+qty(j)+' prendas · '+esc(ProwayLifecycle.nextStage(j)?.label||'Validar inicio')+'</small></button>').join('')+alerts.map(a=>'<p class="pia-notice">'+esc(a.name)+' · '+esc(a.status)+' · '+dateText(a.due)+'</p>').join('')+'</section>'+'<section class="pia-panel"><h3>'+esc(r.name)+'</h3><div class="pia-account-line"><span>Prendas</span><strong>'+qty(r)+'</strong></div><div class="pia-meta">'+esc(stateName(r))+'</div>'+gates(r)+(r.startDate?'<div class="pia-meta">Entrega estimada: '+dateText(due(r))+'</div>':'')+'</section>'+button('Abrir mi tarea',roleWork[accessRole]||'costura',true,'arrow-right')+button('Listado general','department-list',false,'list')+'<section class="pia-panel">'+countTable(r)+'</section>';}
   function departmentRoster(){const r=o();return heading('Listado general',r.name+' · '+qty(r)+' prendas')+'<section class="pia-panel">'+orderArt(r)+countTable(r)+'<details open><summary>Listado final para impresión</summary>'+rosterTable(r)+'</details></section>';}
   function departmentHistory(){return heading('Cambios del equipo','Seguimiento de validaciones por departamento.')+'<section class="pia-panel">'+activity.slice().reverse().map(a=>'<div class="pia-history-event"><div><p>'+esc(a.action)+'</p><small>'+esc(a.client)+' · '+esc(a.time)+'</small></div></div>').join('')+'</section>';}
-  function allowedChange(x){if(x.id==='pia-order-scope')return x.value!=='collect'||isAdmin();if(isAdmin())return true;if(x.id==='pia-doc-source')return allowedSource(x.value);if(x.dataset.designBatchOrder||['pia-count-breakdown','pia-count-product'].includes(x.id))return true;if(x.dataset.labelsOrder||['pia-labels-start','pia-labels-mode'].includes(x.id))return true;if(accessRole==='diseno')return ['pia-design-ok','pia-design-create-name'].includes(x.id)||!!x.dataset.image||!!x.dataset.designName||!!x.dataset.primaryDesignName;if(accessRole==='empaque')return !!x.dataset.qualityRow||['pia-quality-names','pia-quality-design','pia-quality-notes'].includes(x.id);if(accessRole==='envio')return ['pia-carrier','pia-guide','pia-ship-date','pia-ship-eta','pia-shipment-status'].includes(x.id);return false;}
+  function allowedChange(x){if(x.id==='pia-order-search')return true;if(x.id==='pia-order-scope')return x.value!=='collect'||isAdmin();if(isAdmin())return true;if(x.id==='pia-doc-source')return allowedSource(x.value);if(x.dataset.designBatchOrder||['pia-count-breakdown','pia-count-product'].includes(x.id))return true;if(x.dataset.labelsOrder||['pia-labels-start','pia-labels-mode'].includes(x.id))return true;if(accessRole==='diseno')return ['pia-design-ok','pia-design-create-name'].includes(x.id)||!!x.dataset.image||!!x.dataset.designName||!!x.dataset.primaryDesignName;if(accessRole==='empaque')return !!x.dataset.qualityRow||['pia-quality-names','pia-quality-design','pia-quality-notes'].includes(x.id);if(accessRole==='envio')return ['pia-carrier','pia-guide','pia-ship-date','pia-ship-eta','pia-shipment-status'].includes(x.id);return false;}
   function allowedClick(b){if(b.dataset.deliveryOpen)return isAdmin()||accessRole==='envio';if(b.id==='pia-team'||b.closest('.pia-installbar'))return true;if(isAdmin())return true;const d=b.dataset,a=d.action;if(d.screen)return ['inicio','pedido','taller','historial'].includes(d.screen);if(d.go)return ['inicio','pedido','taller','historial'].includes(d.go);if(d.openJob)return !['cobro','dinero','tablas'].includes(d.openArea);if(d.select!==undefined||d.work||d.format||d.history)return true;if(d.revision)return allowedSource(revisions.find(r=>r.id===d.revision)?.source);if(d.labelsAction||d.designBatchAction)return true;if(d.designEditorAction)return accessRole==='diseno';if(d.designUse||d.designAdd||d.designNew||d.designRemove)return accessRole==='diseno';if(d.restoreQuote)return false;if(d.designSave||d.delta||d.remove||d.removePayment||d.extraRemove)return false;if(d.team)return true;if(!a)return false;if(['quote-history','diseño','costura','empaque','etiquetas','envío','department-list','preview-document','export-document','close-document','save-version','run-export','correct-document','design-excel'].includes(a))return true;return (['quality-all','quality-clear','quality-approve'].includes(a)&&accessRole==='empaque')||(a==='release'&&accessRole==='diseno')||(a==='sewn'&&accessRole==='costura')||(a==='packed'&&accessRole==='empaque')||(a==='shipped'&&accessRole==='envio');}
   function applyPermissions(){
     root.querySelectorAll('.pia-nav [data-screen]').forEach(b=>b.hidden=!isAdmin()&&['cobro','tablas','dinero'].includes(b.dataset.screen));
@@ -600,8 +622,36 @@
   root.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.closest('#pia-team-dialog')&&!allowedClick(b)){e.preventDefault();e.stopImmediatePropagation();announce('Tu departamento no tiene permiso para esta tarea.');}if(b?.dataset.action==='department-list'){e.stopImmediatePropagation();go('pedido');}},true);
   root.addEventListener('change',e=>{const x=e.target;if(x===picker||x.closest('#pia-team-dialog'))return;if(!allowedChange(x)){e.stopImmediatePropagation();e.preventDefault();render();}},true);
   root.addEventListener('submit',e=>{if(!isAdmin()&&!e.target.closest('#pia-team-dialog')){e.preventDefault();e.stopImmediatePropagation();}},true);
+  function isEditingUI(){
+    if(collaborationLocked||sharedRevision)return false;
+    // Team is the explicit place to request a manual synchronization; other
+    // dialogs and the complete unsaved person draft must remain stable.
+    if(root.querySelector('#pia-team-dialog[open]'))return false;
+    if(root.querySelector('dialog[open]'))return true;
+    const focused=document.activeElement;
+    if(root.contains(focused)&&focused?.matches('select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]),[contenteditable=true]'))return true;
+    const editor=screen==='pedido'&&!utility&&main.querySelector('#pia-person-editor[open]');
+    return !!(editor&&(editor.querySelector('[data-person-item]')||[...editor.querySelectorAll('[data-person-shared]')].some(x=>x.value.trim())));
+  }
+  function applySyncedState(s){
+    const current=serializeState(),proposed={...s,orders:s.orders.map(normalizeLiveOrder),productPrices:{...(s.productPrices||ProwayPricing.defaults(s.basePrice))}};
+    if(!proposed.quoteBrand)delete proposed.quoteBrand;
+    // Local view selection, counters and save timestamp are not remote edits.
+    // Compare the same canonical orders that restoreState would present.
+    const comparable=v=>({...v,savedAt:null,appVersion:current.appVersion,nextId:current.nextId,activeOrderId:current.activeOrderId});
+    const a=comparable(current),b=comparable(proposed);
+    if(ProwaySyncCore.equal(a,b))return;
+    if(ProwaySyncCore.equal({...a,activity:null},{...b,activity:null})){
+      ProwayPlatform.validateState(s);activity.splice(0,activity.length,...s.activity);
+      // A new history event alone must not reconstruct the capture form.
+      if(screen==='historial'||utility?.source==='actividad'){const wasReady=appReady;appReady=false;try{render();}finally{appReady=wasReady;}}
+      return;
+    }
+    appBridge.apply(s);
+  }
   const appBridge={
     getState:()=>structuredClone(serializeState()),
+    isEditingUI,applySynced:applySyncedState,
     canQuickQuote:()=>isAdmin()&&!collaborationLocked&&!sharedRevision&&!clientView&&!clientQuote,
     updateQuoteBrand:async (brand,account)=>{
       if(!appBridge.canQuickQuote()||account!==profile.id||busyTasks)throw Error('Espera y entra como administración para cambiar los datos de Proway.');
@@ -620,10 +670,10 @@
     exportQuickQuote:async rev=>{if(!appBridge.canQuickQuote()||!revisions.some(r=>r.id===rev.id))throw Error('Abre la cotización como administración para descargarla.');return exportRevision(rev,'pdf');},
     canEditOrder,renameOrder,canDeliver,canCorrectDelivery,recordDelivery,canManageSupplierPayments,recordSupplierPayment,correctSupplierPayment,
     openDesignLibrary:()=>{if(!canEditOrder())return;go('pedido');const library=main.querySelector('.pia-art-library');for(let p=library?.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;library?.scrollIntoView({block:'start'});},
-    apply:s=>{const view={screen,workshop,table,utility,clientView,clientQuote,lastScope,viewingCompleted,active:o().id};const wasReady=appReady;appReady=false;restoreState(structuredClone(s));selected=Math.max(0,orders.findIndex(r=>r.id===view.active));screen=view.screen;workshop=view.workshop;table=view.table;utility=view.utility;clientView=view.clientView;clientQuote=view.clientQuote;lastScope=view.lastScope;viewingCompleted=view.viewingCompleted;render();appReady=wasReady;},
+    apply:(s,{restoreSelection=false}={})=>{const accountChanged=s.profile.id!==profile.id,view={screen,workshop,table,utility,clientView,clientQuote,lastScope,viewingCompleted,active:o().id};const wasReady=appReady;appReady=false;try{restoreState(structuredClone(s));const wanted=restoreSelection||accountChanged?s.activeOrderId:view.active,at=orders.findIndex(r=>r.id===wanted);if(at>=0)selected=at;screen=view.screen;workshop=view.workshop;table=view.table;utility=view.utility;clientView=view.clientView;clientQuote=view.clientQuote;lastScope=accountChanged?'':view.lastScope;viewingCompleted=view.viewingCompleted;if(restoreSelection&&(!ProwayLifecycle.active(o())||o().delivered||isClosed(o()))){orderScope='all';viewingCompleted=true;}if(accountChanged)orderSearch.value='';render();}finally{appReady=wasReady;}},
     emptyState:()=>{const s=structuredClone(serializeState());s.orders=[blankOrder('C1','Pedido compartido')];s.basePrice=800;s.cutPrice=10;s.rates=[];s.shortCosts={};s.productPrices=ProwayPricing.defaults(800);s.issuer={name:'',rfc:'',cp:'',regime:'626 · Régimen Simplificado de Confianza',legalType:'PF'};s.isrControl={month:demoDay.slice(0,7),external:{}};delete s.quoteBrand;s.designs=[];s.expenses=[];for(const k of ['activity','revisions','jobs','exportsMade'])s[k]=[];return s;},
-    setRole:r=>{ProwayQuickQuote.reset();if(r&&r!=='admin'&&orderScope==='collect'){orderScope='pending';pendingView='work';}ProwayDesignBatch.reset();ProwayPersonOrder.reset();ProwayOrderDesigns.reset();ProwayFinance.reset();deleteOrderStage=null;accessRole=r;if(r&&r!=='admin')workshop=roleWork[r]||'costura';render();},
-    lock:v=>{collaborationLocked=v;if(v)ProwayQuickQuote.reset();applyPermissions();},
+    setRole:r=>{if(accessRole===r)return;ProwayQuickQuote.reset();if(r&&r!=='admin'&&orderScope==='collect'){orderScope='pending';pendingView='work';}ProwayDesignBatch.reset();ProwayPersonOrder.reset();ProwayOrderDesigns.reset();ProwayFinance.reset();deleteOrderStage=null;accessRole=r;if(r&&r!=='admin')workshop=roleWork[r]||'costura';render();},
+    lock:v=>{collaborationLocked=v;if(v)ProwayQuickQuote.reset();else pickerUpdate();applyPermissions();},
     editDesign:(id,fn,message)=>{const r=orders.find(o=>o.id===id);if(!r||r.quoteStatus!=='active'||isClosed(r)||collaborationLocked||(!isAdmin()&&accessRole!=='diseno'))throw Error('Pedido no disponible para editar diseños.');const before=new Set(r.additionalDesigns.map(d=>d.id));fn(r);invalidate('design',r);record(message,'diseño',r);render();const added=r.additionalDesigns.find(d=>!before.has(d.id));if(added&&o().id===id){const section=main.querySelector('[data-order-design="'+added.id+'"]'),details=section?.closest('details');if(details)details.open=true;section?.scrollIntoView({block:'start'});}},
     mutateOrderDesign:async request=>{
       const r=o(),account=profile.id,allowed=()=>r===o()&&profile.id===account&&request.profileId===account&&request.orderId===r.id&&!collaborationLocked&&r.quoteStatus==='active'&&!isClosed(r)&&(isAdmin()||accessRole==='diseno');
@@ -745,6 +795,6 @@
   }
   async function initializeApp(){try{const saved=await ProwayPlatform.load();if(saved)restoreState(saved);ProwayPlatform.bindState(serializeState);let quote,quoteError;try{quote=await ProwayPlatform.readQuote();}catch(err){quoteError=err.message;}if(quote){sharedRevision={source:'cotizacion',client:quote.id,name:quote.name,version:quote.documentVersion||1,issuedAt:quote.issuedAt,quote};clientQuote=true;utility={mode:'preview',source:'cotizacion'};ProwayPlatform.bindState(null);}if(!quote)ProwayPersonOrder.bind(appBridge);appReady=true;render();if(quote)ProwayPresentation.bind(appBridge);if(quoteError)announce('No se pudo abrir la cotización: '+quoteError);if(!quote){await ProwayPlatform.flush();ProwayDesignEditor.bind(appBridge);ProwayExtras.bind(appBridge);ProwayFinance.bind(appBridge);ProwaySupplierUI.bind(appBridge);ProwayCuts.bind(appBridge);ProwayLabels.bind(appBridge);ProwayDesignBatch.bind(appBridge);ProwayOrderDesigns.bind(appBridge);ProwayOrderTools.bind(appBridge);ProwayDeliveryUI.bind(appBridge);ProwayQuickQuote.bind(appBridge);ProwayPresentation.bind(appBridge);await ProwayCollaboration.start(appBridge);}ProwayPlatform.install().catch(()=>ProwayPlatform.status('Guardado local activo. La instalación sin conexión requiere una dirección HTTPS válida.'));}catch(err){appReady=false;ProwayPlatform.status('No se pudo abrir la base: '+err.message);render();announce('Conserva tu respaldo. No se sustituyeron los datos de la base.');}}
 
-  setInterval(()=>{if(appReady&&ProwayLifecycle.today()!==demoDay&&!appBridge.isBusy())render();},60000);
+  setInterval(()=>{if(appReady&&ProwayLifecycle.today()!==demoDay&&!appBridge.isBusy()&&!isEditingUI())render();},60000);
   initializeApp();
 })();

@@ -2,10 +2,10 @@
   <div id="pia-offline-app">
     <header class="pia-header">
       <div class="pia-brand"><div><div class="pia-logo-wrap"><img id="pia-proway-logo" src="logo.png" alt="Proway"></div><small>Pedidos y producción</small></div></div>
-      <span class="pia-demo">App v1.25.0</span>
+      <span class="pia-demo">App v1.25.1</span>
     </header>
     <div class="pia-connect"><i data-lucide="wifi-off" aria-hidden="true"></i><span>Guardado en este equipo</span><span class="pia-dot"></span><span>Sin sincronización automática</span></div>
-    <div class="pia-order-picker"><label for="pia-order">Pedido activo</label><select id="pia-order" aria-label="Elegir pedido activo"></select><button type="button" id="pia-rename-order" hidden>Editar nombre del pedido</button></div>
+    <div class="pia-order-picker"><div class="pia-order-search"><label for="pia-order-search">Buscar en todos los pedidos</label><input id="pia-order-search" type="search" autocomplete="off" placeholder="Nombre o folio" aria-describedby="pia-order-search-result"><small id="pia-order-search-result" role="status" hidden></small></div><label for="pia-order">Pedido activo</label><select id="pia-order" aria-label="Elegir pedido activo"></select><button type="button" id="pia-rename-order" hidden>Editar nombre del pedido</button></div>
     <div class="pia-delivery-bar"><select id="pia-order-scope" aria-label="Mostrar pedidos"><option value="pending">Pendientes</option><option value="collect">Por cobrar</option><option value="all">Ver todos</option></select><button type="button" id="pia-delivery-action" data-delivery-open hidden>Marcar pedido como entregado</button><small id="pia-order-entry"></small></div>
     <div class="pia-installbar"><span class="pia-live-state" id="pia-storage-status" role="status">Abriendo base local…</span><button type="button" class="pia-secondary-button" id="pia-install" hidden>Instalar app</button><button type="button" class="pia-secondary-button" id="pia-update" hidden>Actualizar app</button></div><main id="pia-main" aria-label="Contenido del pedido"></main>
     <div id="pia-feedback" class="pia-feedback" role="status" aria-live="polite" hidden></div>

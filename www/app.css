@@ -535,6 +535,10 @@ html{color-scheme:light}body{margin:0;background:light-dark(#eef1f4,#141b22);fon
 /* 1.16: visible order naming and one visual picker for person, article and batch drafts. */
 #pia-offline-app>.pia-order-picker{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px}
 #pia-offline-app>.pia-order-picker select{width:100%;max-width:none;min-width:0}
+#pia-offline-app .pia-order-search{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;max-width:680px}
+#pia-offline-app .pia-order-search label{font-size:12px;white-space:normal}
+#pia-offline-app .pia-order-search input{display:block;width:100%;min-width:0;min-height:42px;font-size:16px;box-sizing:border-box;background:var(--pia-paper)}
+#pia-offline-app .pia-order-search small{font-size:12px;color:var(--pia-secondary)}
 #pia-offline-app #pia-rename-order{grid-column:1/-1;min-height:48px;border:1px solid #c8ded1;border-radius:10px;background:white;color:#176940;font-size:14px;padding:9px 12px;margin:0}
 #pia-offline-app [data-order-tools-pick]{display:block;width:100%;min-height:48px;border:1px solid #97c5a8;border-radius:10px;background:#eaf7ee;color:#176940;font-size:13px;padding:10px;margin:10px 0 0;white-space:normal}
 #pia-offline-app .pia-person-design-choice{margin:0 0 12px}

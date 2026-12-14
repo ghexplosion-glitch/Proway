@@ -42,6 +42,13 @@
     return {operationId:uuid(),baseVersion:base?.version||0,expected:diff.expected,patch:diff.patch,
       guards:id==='settings'?{}:guardsFor(diff.patch,base?.data),desired:clone(data)};
   }
+  // An edit can be saved locally after a pull starts. Validate it against
+  // the returned server fields using the same optimistic checks as a write.
+  function pullConflict(op,remote){
+    if(!op)return false;
+    if(op.baseVersion===0)return Object.keys(difference(op.desired,remote).patch).length>0;
+    return Object.keys(op.patch||{}).some(k=>!equal(remote?.[k]??null,op.expected?.[k]??null)&&!equal(remote?.[k],op.patch[k]))||Object.keys(op.guards||{}).some(k=>!equal(remote?.[k]??null,op.guards[k]??null));
+  }
   function prepare(meta,state,uuid){
     const next=clone(meta);next.pending={};
     for(const data of state.orders){const q=pending(data.id,data,next.bases[data.id],meta.pending?.[data.id],uuid);if(q)next.pending[data.id]=q;}
@@ -65,11 +72,12 @@
     state.orders=orderedOrders([...new Set([...previous,...ids])].map(id=>clone(meta.pending[id]?.desired||meta.bases[id]?.data||existing.get(id))).filter(Boolean));
     if(!state.orders.length)state.orders=baseState.orders;
     state.orders=state.orders.map(normalizeOrder);
+    if(!state.orders.some(o=>o.id===state.activeOrderId))state.activeOrderId=state.orders[0]?.id;
     if(meta.role==='admin'){const selectedSettings=meta.pending.settings?.desired||meta.settingsBase?.data||settings(state);Object.assign(state,clone(selectedSettings));if(!Object.hasOwn(selectedSettings,'productPrices'))delete state.productPrices;}
     else{delete state.quoteBrand;state.basePrice=0;state.productPrices={Butarga:null,Playera:null,Short:null};state.cutPrice=0;state.rates=[];state.shortCosts={};state.designs=[];state.expenses=[];state.issuer={name:'',rfc:'',cp:'',regime:'626 · Régimen Simplificado de Confianza',legalType:'PF'};state.isrControl={month:new Date().toISOString().slice(0,7),external:{}};if(meta.settingsBase?.data?.calendar)state.calendar=clone(meta.settingsBase.data.calendar);state.jobs=[];state.revisions=[];state.exportsMade=[];}
     state.profile={id:meta.userId,name:meta.displayName||'Proway'};
     if(meta.events)state.activity=meta.events.map(e=>({client:e.client||state.orders[0].id,action:(e.actor?e.actor+' · ':'')+e.action,time:e.time,section:'equipo'}));
     return state;
   }
-  return {equal,clone,settings,difference,guardsFor,prepare,rebase,stateFrom,orderDefaults,normalizeOrder,validCreatedAt,entryTime,orderedOrders};
+  return {equal,clone,settings,difference,guardsFor,prepare,rebase,pullConflict,stateFrom,orderDefaults,normalizeOrder,validCreatedAt,entryTime,orderedOrders};
 });
