@@ -15,13 +15,13 @@
   }
   function people(order){
     const groups=new Map();for(const row of ProwayPresentation.sorted(order.rows,'size')){
-      const name=String(row.printed||'').trim();
+      const name=String(row.person||row.printed||'').trim();
       if(!name){for(let i=0;i<row.qty;i++)groups.set('row:'+row.id+':'+i,[{...row,qty:1}]);continue;}
       const key='person:'+personKey(name);
       if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);
     }return [...groups.values()];
   }
-  function personCount(order){const names=new Set();let unnamed=0;for(const row of order.rows){const name=String(row.printed||'').trim();if(name)names.add(personKey(name));else unnamed+=row.qty;}return names.size+unnamed;}
+  function personCount(order){const names=new Set();let unnamed=0;for(const row of order.rows){const name=String(row.person||row.printed||'').trim();if(name)names.add(personKey(name));else unnamed+=row.qty;}return names.size+unnamed;}
   function contents(rows){
     const groups=new Map();for(const row of rows){
       const key=JSON.stringify([row.product,row.size,row.cut]),color=colorText(row.color)||'Sin color';
@@ -35,9 +35,9 @@
     if(total<=10000)for(const order of orders){
       const bags=labelMode==='person'?people(order):ProwayPresentation.pieces(order.rows,'size').map(row=>[row]);
       let labelNumber=0;
-      for(const items of bags)rows.push([++labelNumber,unique(items.map(r=>r.product)),unique(items.map(r=>r.size)),unique(items.map(r=>r.cut)),order.name,String(items[0].printed||'').trim(),unique(items.map(r=>colorText(r.color))),contents(items),order.id,items.reduce((n,r)=>n+r.qty,0)]);
+      for(const items of bags)rows.push([++labelNumber,unique(items.map(r=>r.product)),unique(items.map(r=>r.size)),unique(items.map(r=>r.cut)),order.name,String(items[0].person||items[0].printed||'').trim(),unique(items.map(r=>colorText(r.color))),contents(items),order.id,items.reduce((n,r)=>n+r.qty,0)]);
     }
-    return {heads:['N.º de etiqueta','Producto','Talla','Corte','Cliente','Nombre / número impreso','Color','Contenido de la bolsa','Folio','Prendas en la bolsa'],rows,money:[],labelOffset:start,labelPageSize:pageSize,labelMode,labelStyle:'name',paperSize:'letter',
+    return {heads:['N.º de etiqueta','Producto','Talla','Corte','Cliente','Persona / nombre de etiqueta','Color','Contenido de la bolsa','Folio','Prendas en la bolsa'],rows,money:[],labelOffset:start,labelPageSize:pageSize,labelMode,labelStyle:'name',paperSize:'letter',
       summary:[['Pedidos seleccionados',String(orders.length)],['Etiquetas',String(total)],['Prendas',String(orders.reduce((n,o)=>n+quantity(o),0))],['Agrupación',labelMode==='person'?'Por persona':'Por producto'],['Etiquetas por hoja Carta','40 · 4 columnas × 10 filas'],['Hojas necesarias',String(total?Math.ceil((start+total)/pageSize):0)],...(total>10000?[['Límite','Selecciona hasta 10,000 etiquetas por descarga.']]:[])],
       extraTables:[{title:'Pedidos para etiquetar',heads:['Folio','Cliente','Prendas'],rows:orders.map(o=>[o.id,o.name,quantity(o)]),money:[]}]};
   }

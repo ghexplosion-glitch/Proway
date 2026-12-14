@@ -25,7 +25,7 @@
   function snapshot(state){return selection(state).map(o=>({
     id:o.id,name:o.name,status:status(o),images:{...o.images},
     additionalDesigns:structuredClone(o.additionalDesigns||[]),
-    data:{heads:[...heads],rows:ProwayPresentation.sorted(o.rows,'size').map(r=>[r.product,r.size,r.cut,r.qty,r.printed||'',r.color||'',r.design||'',r.placement||'']),money:[]}
+    data:{heads:[...heads,...(o.rows.some(r=>Object.hasOwn(r,'person'))?['Persona','Personalización']:[])],rows:ProwayPresentation.sorted(o.rows,'size').map(r=>[r.product,r.size,r.cut,r.qty,r.printed||'',r.color||'',r.design||'',r.placement||'',...(o.rows.some(x=>Object.hasOwn(x,'person'))?[r.person||r.printed||'',r.printed?'Con nombre o número':'Sin nombre ni número impreso']:[])]),money:[]}
   }));}
   function batchName(state){const list=selection(state);return list.length?list.map(o=>o.name).join(' + ').slice(0,200):'Seleccionar pedidos';}
   function totals(list){
@@ -62,7 +62,7 @@
   function documentData(state){
     const list=selection(state),groups=new Map();
     for(const o of list)for(const r of o.rows){const key=JSON.stringify([r.product,r.size,r.cut]);if(!groups.has(key))groups.set(key,[r.product,r.size,r.cut,0]);groups.get(key)[3]+=r.qty;}
-    return ProwayPresentation.withNumbers({heads:['Folio','Cliente',...heads,'Validación'],rows:list.flatMap(o=>ProwayPresentation.sorted(o.rows,'size').map(r=>[o.id,o.name,r.product,r.size,r.cut,r.qty,r.printed||'',r.color||'',r.design||'',r.placement||'',status(o)])),money:[],paperSize:'letter',
+    return ProwayPresentation.withNumbers({heads:['Folio','Cliente',...heads,'Validación',...(list.some(o=>o.rows.some(r=>Object.hasOwn(r,'person')))?['Persona','Personalización']:[])],rows:list.flatMap(o=>ProwayPresentation.sorted(o.rows,'size').map(r=>[o.id,o.name,r.product,r.size,r.cut,r.qty,r.printed||'',r.color||'',r.design||'',r.placement||'',status(o),...(list.some(o=>o.rows.some(x=>Object.hasOwn(x,'person')))?[r.person||r.printed||'',r.printed?'Con nombre o número':'Sin nombre ni número impreso']:[])])),money:[],paperSize:'letter',
       summary:[['Pedidos seleccionados',String(list.length)],['Prendas',String(list.reduce((n,o)=>n+quantity(o),0))]],
       extraTables:[{title:'Pedidos incluidos',heads:['Folio','Cliente','Prendas','Validación'],rows:list.map(o=>[o.id,o.name,quantity(o),status(o)]),money:[]},{title:'Conteo por talla y corte',heads:['Producto','Talla','Corte','Cantidad'],rows:[...groups.values()].sort((a,b)=>ProwayPresentation.compareSizes(a[1],b[1])||ProwayPresentation.cutKey(a[2])-ProwayPresentation.cutKey(b[2])),money:[]}]
     });

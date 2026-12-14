@@ -1,4 +1,6 @@
-# Proway Pedidos 1.24.0
+# Proway Pedidos 1.25.0
+
+La versión 1.25.0 separa la persona que recibe las prendas del texto que se imprimirá. En capturas nuevas, el nombre identifica a la persona y su bolsa; la casilla de personalización está desactivada hasta que se solicite impresión. Cotización, taller, Excel de nombres y etiquetas conservan ambas funciones separadas. Los pedidos anteriores conservan sus datos. Elegir diseño permite subir frente o espalda en cada tarjeta, crear imágenes para un código escrito y reemplazarlas desde la misma ventana, con respaldo y protección de cambios concurrentes. Las cargas no asignan diseños ni alteran prendas, precios o pagos. La identificación se sincroniza con todos los departamentos mediante la actualización privada proway_person_identity.
 
 La versión 1.24.0 permite capturar como una compra: el pedido empieza vacío, se elige Butarga, Playera, Short o Conjunto y el resumen muestra cantidades por producto, total y prendas aún por guardar. Los botones + y − ajustan cantidades sin recargar el formulario. El mismo selector de diseño acepta un nombre escrito o una imagen por artículo, persona o grupo; la biblioteca también admite nombres sin imagen y evita duplicados. Cliente, imágenes, importación y opciones de grupo quedan plegados al iniciar. Guardar confirma la persona y limpia el siguiente borrador sin precargar productos. Se mantiene la protección de cambios concurrentes, precios, pagos y trabajo sin conexión.
 

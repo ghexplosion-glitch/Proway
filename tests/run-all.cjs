@@ -1,5 +1,7 @@
 const {spawnSync}=require('node:child_process');
 const files=[
+  "tests/person-identity.cjs",
+  "tests/person-identity-browser.cjs",
   "tests/simple-order.cjs",
   "tests/simple-order-browser.cjs",
   "tests/quote-presentation.cjs",

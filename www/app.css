@@ -708,3 +708,25 @@ html{color-scheme:light}body{margin:0;background:light-dark(#eef1f4,#141b22);fon
  #pia-offline-app .pia-person-item>.pia-fields>.pia-shop-product-field,#pia-offline-app .pia-person-item>.pia-fields>.pia-quantity-field{grid-column:1/-1}
  #pia-offline-app .pia-person-item>.pia-fields>.pia-quantity-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,190px);align-items:center;gap:8px}
 }
+
+/* 1.25: recipient identity stays separate from garment personalization. */
+#pia-offline-app #pia-person-personalization[hidden]{display:none}
+#pia-offline-app .pia-person-personalize{margin:12px 0;padding:12px;border:1px solid #b8d7c3;border-radius:10px;background:#fff}
+#pia-offline-app .pia-person-personalize input{width:24px;height:24px;flex-shrink:0;accent-color:#176940}
+#pia-offline-app #pia-person-personalization{padding:10px 0}
+.pia-visual-design-card{min-width:0;border:1px solid #c8ded1;border-radius:12px;overflow:hidden;background:#fff}
+.pia-visual-design-card[hidden]{display:none}
+.pia-order-tools-dialog .pia-visual-design-card>.pia-visual-design{width:100%;border:0;border-radius:0}
+.pia-order-tools-dialog .pia-visual-design-card>.pia-visual-design[aria-pressed=true]{border:2px solid #176940;border-radius:10px}
+.pia-picker-uploads{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:8px;border-top:1px solid #dbe5de}
+.pia-picker-upload{display:flex;align-items:center;justify-content:center;position:relative;min-height:48px;padding:8px;border:1px solid #97c5a8;border-radius:8px;background:#eaf7ee;color:#176940;text-align:center;cursor:pointer;overflow:hidden}
+.pia-order-tools-dialog .pia-picker-upload{font-size:12px}
+.pia-order-tools-dialog .pia-picker-upload input{position:absolute;width:1px;height:1px;min-height:0;opacity:0;left:0;bottom:0;padding:0;margin:0}
+.pia-picker-upload:focus-within{outline:3px solid #176940;outline-offset:2px}
+.pia-picker-upload:has(input:disabled){opacity:.5;cursor:wait}
+.pia-visual-design-card[data-picker-clear]{grid-column:1/-1}
+#pia-picker-new-upload{padding:12px;border:1px dashed #97c5a8;border-radius:10px;margin:12px 0}
+#pia-picker-new-upload[hidden]{display:none}
+.pia-picker-upload-status{padding:10px;border-radius:8px;background:#eaf7ee;color:#176940;font-size:13px}
+@media(min-width:600px){.pia-picker-uploads{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.pia-visual-design-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

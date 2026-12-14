@@ -1,3 +1,4 @@
+const {enablePersonalization}=require('./order-editor.cjs');
 const {openSection}=require('./order-editor.cjs');
 const {chromium}=require('playwright'),{spawn}=require('node:child_process');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -21,7 +22,7 @@ const checks=[],failures=[],ok=(name,value)=>{try{assert(value,name);checks.push
  ok('A mobile finger gesture scrolls the page from a saved-person card',await fingerScroll(page.locator('[data-person-group="35"] p'))>80);
  ok('Phone person lists do not create a nested scroll area',await page.locator('.pia-person-list').evaluate(e=>e.scrollHeight<=e.clientHeight+1&&getComputedStyle(e).overscrollBehaviorY==='auto'));
  await page.locator('[data-person-action="new"]').click();ok('Only one capture entry is visible and the open form is called Datos de la persona',await page.locator('[data-person-action="new"]:visible').count()===1&&await page.locator('#pia-person-editor>summary').innerText()==='Datos de la persona'&&await page.locator('#pia-person-form [type="submit"]').innerText()==='Agregar al pedido');
- await page.locator('#pia-person-name').fill('BORRADOR TACTIL');
+ await enablePersonalization(page);await page.locator('#pia-person-name').fill('BORRADOR TACTIL');
  ok('A phone finger can scroll over the form text without using the narrow edge',await fingerScroll(page.locator('#pia-person-form > .pia-help').first())>80);
  await page.locator('[data-person-action="new"]').click();await page.locator('[data-person-action="new"]').click();ok('Folding the single capture entry keeps its unsaved draft',await page.locator('#pia-person-name').inputValue()==='BORRADOR TACTIL');
  await page.locator('[data-person-action="cancel"]').click();ok('Cancel closes the editor without writing garments or payments',!await page.locator('#pia-person-editor').evaluate(e=>e.open)&&JSON.stringify((await saved()).orders)===personBefore);

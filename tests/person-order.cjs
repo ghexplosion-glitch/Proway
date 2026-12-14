@@ -1,3 +1,4 @@
+const {enablePersonalization}=require('./order-editor.cjs');
 const {openSection}=require('./order-editor.cjs');
 const {chromium}=require('playwright'),{spawn}=require('node:child_process');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
@@ -9,7 +10,7 @@ const checks=[],ok=(name,value)=>{assert(value,name);checks.push(name);};
   await context.route('https://*.supabase.co/**',route=>{cloud.push(route.request().url());return route.abort();});page.on('pageerror',e=>errors.push(e.message));await page.goto('http://localhost:'+port);await page.locator('[data-action="new-order"]').waitFor();
   const saved=async()=>{await page.evaluate(()=>ProwayPlatform.flush());return page.evaluate(()=>ProwayPlatform.readAux('current').then(x=>x.state));};
   const open=async()=>{if(!await page.locator('#pia-person-order').evaluate(e=>e.open))await page.locator('#pia-person-order>summary').click();if(!await page.locator('#pia-person-editor').evaluate(e=>e.open))await page.locator('[data-person-action="new"]').click();};
-  const shared=async(key,value)=>{await open();if(['color','design','notes'].includes(key))await openSection(page,'pia-person-common');await page.locator('#pia-person-'+key).fill(value);};
+  const shared=async(key,value)=>{await open();if(['name','number'].includes(key))await enablePersonalization(page);if(['color','design','notes'].includes(key))await openSection(page,'pia-person-common');await page.locator('#pia-person-'+key).fill(value);};
   const item=n=>page.locator('[data-person-item]').nth(n),input=(n,field)=>item(n).locator('[data-person-item-field="'+field+'"]');
   const commit=async()=>{await page.locator('#pia-person-form button[type="submit"]').click();await page.waitForFunction(()=>!document.getElementById('pia-feedback').hidden&&document.getElementById('pia-feedback').textContent.includes(' agregado: '));};
   const download=async(selector,name)=>{const wait=page.waitForEvent('download');await page.locator(selector).click();const d=await wait;await d.saveAs(path.join(out,name));return path.join(out,name);};

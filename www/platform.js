@@ -90,7 +90,7 @@
   }
   function validShipping(s){return s===undefined||!!s&&typeof s==='object'&&!Array.isArray(s)&&number(s.amount)&&text(s.description,200)&&Object.keys(s).every(k=>['amount','description'].includes(k));}
   function validPlans(s){return s===undefined||!!s&&typeof s==='object'&&!Array.isArray(s)&&['fabric','sewing','shipping','other'].every(k=>number(s[k]))&&Object.keys(s).every(k=>['fabric','sewing','shipping','other'].includes(k));}
-  function validReviewRows(rows){return rows===undefined||Array.isArray(rows)&&rows.length<=10000&&rows.every(r=>r&&['Butarga','Playera','Short'].includes(r.product)&&['Hombre','Mujer'].includes(r.cut)&&text(r.size,30)&&Number.isInteger(r.qty)&&r.qty>=1&&r.qty<=10000&&text(r.color,1000)&&text(r.printed,1000)&&(r.design===undefined||text(r.design,500)));}
+  function validReviewRows(rows){return rows===undefined||Array.isArray(rows)&&rows.length<=10000&&rows.every(r=>r&&['Butarga','Playera','Short'].includes(r.product)&&['Hombre','Mujer'].includes(r.cut)&&text(r.size,30)&&Number.isInteger(r.qty)&&r.qty>=1&&r.qty<=10000&&text(r.color,1000)&&text(r.printed,1000)&&(r.design===undefined||text(r.design,500))&&(r.person===undefined||text(r.person,500)));}
   function validQuote(q) {
     return !!q && identifier(q.id) && text(q.name,200) && text(q.contact||'',200) &&
       ['pending','PF','PM'].includes(q.payerType) && number(q.advance) && number(q.balance) &&
@@ -151,6 +151,7 @@
         if(r.priceMode!==undefined&&(!['auto','manual','pending'].includes(r.priceMode)||!number(r.special)||(r.priceMode==='pending'&&r.special!==0)))throw Error('Precio automático inválido.');
         if(order.confirmed&&r.priceMode==='pending')throw Error('La cotización aprobada tiene precios pendientes.');
         if (!Number.isInteger(r.id)||r.id<1||!['Butarga','Playera','Short'].includes(r.product) || !['Hombre','Mujer'].includes(r.cut) || !text(r.size,30) || !Number.isInteger(r.qty) || r.qty<1 || r.qty>10000 || (r.special!==''&&!number(r.special))) throw Error('Prenda, talla, corte o precio inválido.');
+        if(r.person!==undefined&&!text(r.person,500))throw Error('Nombre de persona inválido.');
         for (const key of ['printed','color','design','placement']) if (!text(r[key]||'',500)) throw Error('Datos de prenda inválidos.');
       }
     }
@@ -227,7 +228,7 @@
         if(y>height-52){doc.addPage();y=22;}
         doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text('Prendas para revisar',margin,y);y+=7;
         paragraphs('Revisa el color, el nombre y el diseño de cada prenda antes de aprobar.');
-        doc.autoTable({startY:y,margin:{left:margin,right:margin,bottom:18},head:[['Prenda / talla / corte','Cant.','Color','Nombre impreso / Diseño']],body:q.reviewRows.map((r,i)=>[clean((i+1)+'. '+r.product+' / '+r.size+' / '+r.cut),r.qty,clean(r.color||'Por confirmar'),clean((r.printed||'Sin nombre indicado')+(r.design?'\nDiseño: '+r.design:''))]),styles:{font:'helvetica',fontSize:9,cellPadding:3,overflow:'linebreak'},headStyles:{fillColor:[23,105,64]},columnStyles:{0:{cellWidth:58},1:{cellWidth:16,halign:'right'},2:{cellWidth:30},3:{cellWidth:width-2*margin-104}}});
+        doc.autoTable({startY:y,margin:{left:margin,right:margin,bottom:18},head:[['Prenda / talla / corte','Cant.','Color','Persona / Nombre impreso / Diseño']],body:q.reviewRows.map((r,i)=>[clean((i+1)+'. '+r.product+' / '+r.size+' / '+r.cut),r.qty,clean(r.color||'Por confirmar'),clean((Object.hasOwn(r,'person')?'Persona: '+(r.person||'Sin persona indicada')+'\nImprimir: '+(r.printed||'Sin nombre ni número impreso'):(r.printed||'Sin nombre indicado'))+(r.design?'\nDiseño: '+r.design:''))]),styles:{font:'helvetica',fontSize:9,cellPadding:3,overflow:'linebreak'},headStyles:{fillColor:[23,105,64]},columnStyles:{0:{cellWidth:58},1:{cellWidth:16,halign:'right'},2:{cellWidth:30},3:{cellWidth:width-2*margin-104}}});
         y=doc.lastAutoTable.finalY+10;
       }
       if(show)paragraphs('Emisor: '+(q.issuer.name||'Nombre fiscal pendiente')+' | RFC: '+(q.issuer.rfc||'Pendiente')+' | C. P.: '+(q.issuer.cp||'Pendiente')+'\nRégimen: '+q.issuer.regime+' · Persona física\nReceptor: '+(q.fiscal.name||q.name)+' | RFC: '+(q.fiscal.rfc||'Pendiente')+' | C. P.: '+(q.fiscal.cp||'Pendiente')+'\nRégimen receptor: '+(q.fiscal.regime||'Pendiente')+' | Uso CFDI: '+(q.fiscal.use||'Pendiente')+'\nForma de pago: '+(q.fiscal.form||'Pendiente')+' | Método: '+(q.fiscal.method||'Pendiente'));
@@ -390,18 +391,18 @@
     sheet.columns.forEach((col,i)=>{col.width=Math.min(42,Math.max(15, String(d.heads[i]||'').length+4));col.alignment={vertical:'top',wrapText:true};});
     sheet.views=[{state:'frozen',ySplit:header.number}];sheet.pageSetup={paperSize:1,orientation:d.heads.length>6?'landscape':'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0};
     if(rev.source==='pedido'){
-      const template=wb.addWorksheet('Pedido cliente');template.addRow(['Producto','Talla','Corte','Cantidad','Nombre','Color','Diseño']);
-      for(let i=2;i<=102;i++)for(let j=1;j<=7;j++){const c=template.getCell(i,j);c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2F3E8'}};c.font={name:'Arial',size:12};}
+      const template=wb.addWorksheet('Pedido cliente');template.addRow(['Producto','Talla','Corte','Cantidad','Nombre impreso','Color','Diseño','Observaciones','Persona']);
+      for(let i=2;i<=102;i++)for(let j=1;j<=9;j++){const c=template.getCell(i,j);c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2F3E8'}};c.font={name:'Arial',size:12};}
       template.columns.forEach(c=>c.width=20);template.getRow(1).font={bold:true};template.views=[{state:'frozen',ySplit:1}];
       const instructions=wb.addWorksheet('Instrucciones');instructions.addRow(['Completa solo la pestaña Pedido cliente.']);instructions.addRow(['Producto: Butarga, Playera o Short. Corte: Hombre o Mujer. Cantidad: entero positivo.']);instructions.addRow(['Guarda el archivo y vuelve a importarlo en la app. El precio final se fija en la cotización de Proway.']);instructions.getColumn(1).width=100;
     }
     if(['diseño','diseno_lote'].includes(rev.source)){
-      const names=wb.addWorksheet('Nombres para diseño'),split=value=>window.ProwayPersonOrder?.splitPrintingText(value)||{name:value,number:''};
-      names.addRow(['Cliente',rev.name]);names.addRow(['Nombre','Cantidad','Producto','Talla','Corte','Color','Diseño','Indicaciones',...(rev.source==='diseno_lote'?['Cliente','Folio']:[]),'Número','N.º']);
-      let sequence=0;const addName=(row,client,folio)=>{const r=row, p=split(r[4]);names.addRow([p.name,r[3],r[0],r[1],r[2],r[5],r[6],r[7]||'',...(rev.source==='diseno_lote'?[client,folio]:[]),p.number,++sequence]);};
+      const people=rev.source==='diseno_lote'?(rev.designOrders||[]).some(o=>o.data.heads.includes('Persona')):d.heads.includes('Persona'),names=wb.addWorksheet('Nombres para diseño'),split=value=>window.ProwayPersonOrder?.splitPrintingText(value)||{name:value,number:''};
+      names.addRow(['Cliente',rev.name]);names.addRow([people?'Nombre impreso':'Nombre','Cantidad','Producto','Talla','Corte','Color','Diseño','Indicaciones',...(rev.source==='diseno_lote'?['Cliente','Folio']:[]),'Número','N.º',...(people?['Persona','Personalización']:[])]);
+      let sequence=0;const addName=(row,client,folio)=>{const r=row, p=split(r[4]);names.addRow([p.name,r[3],r[0],r[1],r[2],r[5],r[6],r[7]||'',...(rev.source==='diseno_lote'?[client,folio]:[]),p.number,++sequence,...(people?[r[8]||r[4]||'',r[9]||(r[4]?'Con nombre o número':'Sin nombre ni número impreso')]:[])]);};
       if(rev.source==='diseno_lote'){for(const order of rev.designOrders||[])for(const r of order.data.rows)addName(r,order.name,order.id);}
       else for(const r of d.rows)addName(d.heads[0]==='N.º'?r.slice(1):r,rev.name,rev.client);
-      names.columns.forEach((c,i)=>{c.width=i===0?30:19;c.font={name:'Arial',size:12};});names.getRow(2).font={name:'Arial',bold:true,size:12};names.views=[{state:'frozen',ySplit:2}];names.autoFilter={from:'A2',to:(rev.source==='diseno_lote'?'L':'J')+Math.max(2,names.rowCount)};
+      names.columns.forEach((c,i)=>{c.width=i===0?30:19;c.font={name:'Arial',size:12};});names.getRow(2).font={name:'Arial',bold:true,size:12};names.views=[{state:'frozen',ySplit:2}];names.autoFilter={from:'A2',to:(rev.source==='diseno_lote'?(people?'N':'L'):(people?'L':'J'))+Math.max(2,names.rowCount)};
     }
     for(const table of d.extraTables||[]){
       const extra=wb.addWorksheet(table.title.slice(0,31));extra.addRow(['Proway',rev.name]);extra.addRow(table.heads);
@@ -431,13 +432,13 @@
   }
   async function blankCustomerTemplate(){
     const wb=new ExcelJS.Workbook();wb.creator='Proway';const sheet=wb.addWorksheet('Pedido cliente');
-    for(const label of ['Cliente','Contacto','Teléfono','Dirección']){const row=sheet.addRow([label,'']);sheet.mergeCells(row.number,2,row.number,8);row.getCell(1).font={name:'Arial',bold:true,size:12};row.getCell(2).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2F3E8'}};row.height=30;}
-    sheet.addRow(['Llena las celdas verdes. Una fila por nombre, talla y corte.']);sheet.mergeCells('A5:H5');sheet.getRow(5).font={name:'Arial',size:11};
-    sheet.addRow([]);sheet.addRow(['Producto','Talla','Corte','Cantidad','Nombre','Color','Diseño','Observaciones']);
+    for(const label of ['Cliente','Contacto','Teléfono','Dirección']){const row=sheet.addRow([label,'']);sheet.mergeCells(row.number,2,row.number,9);row.getCell(1).font={name:'Arial',bold:true,size:12};row.getCell(2).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2F3E8'}};row.height=30;}
+    sheet.addRow(['Llena las celdas verdes. Una fila por producto, talla y corte. Persona identifica; Nombre impreso es opcional.']);sheet.mergeCells('A5:I5');sheet.getRow(5).font={name:'Arial',size:11};
+    sheet.addRow([]);sheet.addRow(['Producto','Talla','Corte','Cantidad','Nombre impreso','Color','Diseño','Observaciones','Persona']);
     sheet.getRow(7).eachCell(c=>{c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF176940'}};c.font={name:'Arial',bold:true,size:12,color:{argb:'FFFFFFFF'}};});
-    for(let n=8;n<=107;n++)for(let j=1;j<=8;j++){const c=sheet.getCell(n,j);c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2F3E8'}};c.font={name:'Arial',size:12};if(j===1)c.dataValidation={type:'list',allowBlank:true,formulae:['"Butarga,Playera,Short"']};if(j===3)c.dataValidation={type:'list',allowBlank:true,formulae:['"Hombre,Mujer"']};if(j===8){c.alignment={wrapText:true,vertical:'top'};c.dataValidation={type:'textLength',operator:'lessThanOrEqual',allowBlank:true,formulae:[500],showErrorMessage:true,error:'Usa hasta 500 caracteres.'};}if(j===4)c.dataValidation={type:'whole',operator:'between',allowBlank:true,formulae:[1,10000],showErrorMessage:true,error:'Escribe una cantidad entera de 1 a 10000.'};}
+    for(let n=8;n<=107;n++)for(let j=1;j<=9;j++){const c=sheet.getCell(n,j);c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2F3E8'}};c.font={name:'Arial',size:12};if(j===1)c.dataValidation={type:'list',allowBlank:true,formulae:['"Butarga,Playera,Short"']};if(j===3)c.dataValidation={type:'list',allowBlank:true,formulae:['"Hombre,Mujer"']};if(j===8){c.alignment={wrapText:true,vertical:'top'};c.dataValidation={type:'textLength',operator:'lessThanOrEqual',allowBlank:true,formulae:[500],showErrorMessage:true,error:'Usa hasta 500 caracteres.'};}if(j===4)c.dataValidation={type:'whole',operator:'between',allowBlank:true,formulae:[1,10000],showErrorMessage:true,error:'Escribe una cantidad entera de 1 a 10000.'};}
     sheet.columns.forEach((c,i)=>c.width=i===7?48:i===4?30:19);sheet.views=[{state:'frozen',ySplit:7}];
-    const instructions=wb.addWorksheet('Cómo llenar');for(const text of ['Completa los datos del cliente y las celdas verdes de Pedido cliente.','Producto: Butarga, Playera o Short. Corte: Hombre o Mujer.','Tallas: 1, 2, 4, 6, 8, 10, 12, 14, 16, 18, CH, M, G, XG, XXG, XXXG, 4XG o A medida.','Cantidad: entero positivo. Nombre: texto exacto que se imprimirá.','Diseño: nombre o código acordado. Las imágenes se agregan en la app.','Observaciones: descripción, posición del nombre o logo, forro u otras indicaciones; hasta 500 caracteres por prenda.','Guarda este Excel y envíalo a Proway para confirmar tu pedido.'])instructions.addRow([text]);instructions.getColumn(1).width=95;instructions.getColumn(1).font={name:'Arial',size:12};instructions.getColumn(1).alignment={wrapText:true};
+    const instructions=wb.addWorksheet('Cómo llenar');for(const text of ['Completa los datos del cliente y las celdas verdes de Pedido cliente.','Producto: Butarga, Playera o Short. Corte: Hombre o Mujer.','Tallas: 1, 2, 4, 6, 8, 10, 12, 14, 16, 18, CH, M, G, XG, XXG, XXXG, 4XG o A medida.','Cantidad: entero positivo. Persona: nombre para identificar y etiquetar su bolsa. Nombre impreso: solo el texto que llevará la prenda; déjalo vacío si no se imprimirá.','Diseño: nombre o código acordado. Las imágenes se agregan en la app.','Observaciones: descripción, posición del nombre o logo, forro u otras indicaciones; hasta 500 caracteres por prenda.','Guarda este Excel y envíalo a Proway para confirmar tu pedido.'])instructions.addRow([text]);instructions.getColumn(1).width=95;instructions.getColumn(1).font={name:'Arial',size:12};instructions.getColumn(1).alignment={wrapText:true};
     return new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   }
   function cellValue(value) { if(value&&typeof value==='object')return value.result??value.text??(value.richText?value.richText.map(x=>x.text).join(''):'');return value??''; }

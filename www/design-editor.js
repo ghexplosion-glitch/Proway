@@ -6,10 +6,17 @@
  const source=r=>structuredClone({rows:r.rows,images:r.images,additionalDesigns:r.additionalDesigns});
  function plan(order,request){
   if(request.source&&JSON.stringify(request.source)!==JSON.stringify(source(order)))throw Error('El pedido cambió. Revisa otra vez el diseño antes de editarlo.');
-  const next=source(order),isPrimary=request.designId==='primary',design=isPrimary?{id:'primary',name:'Diseño principal',images:next.images}:next.additionalDesigns.find(d=>d.id===request.designId);
+  const next=source(order);let requestedId=request.designId;
+  if(request.action==='set-image'&&String(requestedId).startsWith('code:')){
+   const name=requestedId.slice(5).trim();if(!name||name.length>100||primary(name)||unassigned(name))throw Error('Escribe un nombre de diseño válido de 1 a 100 caracteres.');
+   const matches=next.additionalDesigns.filter(d=>code(d.name)===code(name));if(matches.length>1)throw Error('Hay nombres de diseño repetidos. Corrígelos antes de subir la imagen.');
+   if(matches.length)requestedId=matches[0].id;else{if(next.additionalDesigns.length>=8)throw Error('Este pedido ya tiene 9 diseños.');if(!request.newId)throw Error('No se pudo identificar el diseño.');requestedId=request.newId;next.additionalDesigns.push({id:requestedId,name,images:{front:null,back:null}});}
+  }
+  const isPrimary=requestedId==='primary',design=isPrimary?{id:'primary',name:'Diseño principal',images:next.images}:next.additionalDesigns.find(d=>d.id===requestedId);
   if(!design)throw Error('Este diseño ya no está disponible.');
   const matches=row=>isPrimary?primary(row.design):code(row.design)===code(design.name),assigned=next.rows.filter(matches),quantity=assigned.reduce((n,r)=>n+r.qty,0);let designId=design.id,name=design.name;
-  if(request.action==='clear-image'){if(!['front','back'].includes(request.side))throw Error('Elige frente o espalda.');design.images[request.side]=null;}
+  if(request.action==='set-image'){if(!['front','back'].includes(request.side)||typeof request.image!=='string'||request.image.length>3000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(request.image))throw Error('Elige una imagen válida para frente o espalda.');design.images[request.side]=request.image;}
+  else if(request.action==='clear-image'){if(!['front','back'].includes(request.side))throw Error('Elige frente o espalda.');design.images[request.side]=null;}
   else if(request.action==='clear-images'){design.images.front=null;design.images.back=null;}
   else if(request.action==='remove'){
    if(isPrimary){next.images={front:null,back:null};}else next.additionalDesigns=next.additionalDesigns.filter(d=>d.id!==design.id);
