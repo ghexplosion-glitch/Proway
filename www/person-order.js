@@ -18,6 +18,7 @@
   const hasIdentity=d=>Object.hasOwn(d,'person');
   const printText=d=>hasIdentity(d)&&!d.personalize?'':printingText(d);
   const personText=d=>String(d.person||'').trim()||printingText(d);
+  function printSummary(d){if(!hasIdentity(d))return printingText(d);if(!d.personalize)return 'Sin nombre ni número impreso';const texts=new Set(d.items.map(i=>i.printed||''));if(texts.size<=1)return [...texts][0]||printText(d)||'Sin nombre ni número impreso';const printed=totals(d.items.filter(i=>i.printed)).total,total=totals(d.items).total;return printed+' '+(printed===1?'prenda':'prendas')+' con nombre o número · '+(total-printed)+' sin personalizar';}
   const rowPerson=r=>String(r.person||r.printed||'').trim();
   const recipientKey=value=>String(value||'').trim().replace(/\s+/g,' ').normalize('NFC').toLocaleLowerCase('es-MX');
   function splitPrintingText(value){
@@ -29,7 +30,7 @@
   }
   function editDraft(state,group){
     const common=field=>group.rows.every(r=>(r[field]||'')===(group.rows[0][field]||''))?group.rows[0][field]||'':'';
-    const identity=splitPrintingText(common('printed')),person=group.person||splitPrintingText(group.printed).name||group.printed;
+    const identity=splitPrintingText(common('printed')),person=group.person||group.printed;
     return {...fresh(state),...identity,person,personalize:group.rows.some(r=>!!r.printed),editing:true,editorOpen:true,originalRows:structuredClone(group.rows),color:common('color'),design:common('design'),notes:common('placement'),items:group.rows.map(r=>({...newItem(r.product,r.cut),key:'r'+r.id,rowId:r.id,size:r.size,qty:String(r.qty),color:r.color||'',design:r.design||'',notes:r.placement||'',printed:r.printed||''}))};
   }
   function sameSource(draft,order){
@@ -47,20 +48,21 @@
     if(!printed&&!String(draft.person||'').trim()&&!draft.editing)throw Error('Escribe el nombre para identificar a la persona.');
     const limit=draft.editing?maxItems+(draft.originalRows?.length||0):maxItems;
     if(!Array.isArray(draft.items)||draft.items.length>limit||(!draft.items.length&&!draft.editing))throw Error('Agrega entre 1 y '+limit+' artículos para la persona.');
+    const previous=draft.originalRows||[],inferred=String(previous[0]?.person||previous[0]?.printed||'').trim();
+    const persistPerson=separate&&(!draft.editing||previous.some(r=>Object.hasOwn(r,'person'))||draft.person.trim()!==inferred||draft.items.some(item=>{const original=previous.find(r=>r.id===item.rowId);return !original||(draft.personalize?item.printed||'':'')!==(original.printed||'');}));
     const ids=new Set();return draft.items.map((item,i)=>{
       const qty=Number(item.qty);
       if(!choices.products.includes(item.product)||!choices.sizes.includes(item.size)||!choices.cuts.includes(item.cut)||!Number.isInteger(qty)||qty<1||qty>10000||!limited(item.color,500)||!limited(item.design,500)||!limited(item.notes||'',500)||!limited(item.printed||'',500))throw Error('Revisa producto, talla, corte o cantidad del artículo '+(i+1)+'.');
       if(item.rowId!==undefined&&(!draft.editing||!draft.originalRows.some(r=>r.id===item.rowId)||ids.has(item.rowId)))throw Error('El artículo cambió. Abre de nuevo la persona.');if(item.rowId!==undefined)ids.add(item.rowId);
       if(item.priceSource!==undefined&&(!draft.editing||item.rowId!==undefined||!draft.originalRows.some(r=>r.id===item.priceSource)))throw Error('Vuelve a separar la pieza desde el artículo guardado.');
       const original=draft.originalRows?.find(r=>r.id===item.rowId),text=separate?(draft.personalize?item.printed||'':''):item.printed?.trim()||printed;
-      const inferred=original?(splitPrintingText(original.printed||'').name||original.printed||''):'',persistPerson=separate&&(!original||Object.hasOwn(original,'person')||draft.person.trim()!==inferred.trim()||text!==(original.printed||''));
       return {...(item.rowId!==undefined?{id:item.rowId}:{}),...(item.priceSource!==undefined?{priceSource:item.priceSource}:{}),...(persistPerson?{person:personText(draft)}:{}),product:item.product,size:item.size,cut:item.cut,qty,printed:text,color:draft.editing?item.color:item.color.trim()||draft.color.trim(),design:draft.editing?item.design:item.design.trim()||draft.design.trim(),placement:draft.editing?item.notes:item.notes||draft.notes,special:''};
     });
   }
   const options=(values,value)=>values.map(v=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(v)+'</option>').join('');
   function itemSelect(label,field,item,values){const id='pia-person-'+field+'-'+item.key;return '<label class="pia-field'+(field==='product'?' pia-shop-product-field':'')+'" for="'+id+'">'+label+'<select id="'+id+'" data-person-item-field="'+field+'" data-person-item-key="'+item.key+'">'+options(values,item[field])+'</select></label>';}
   function shared(label,key,draft,extra=''){return '<label class="pia-field" for="pia-person-'+key+'">'+label+'<input id="pia-person-'+key+'" data-person-shared="'+key+'" value="'+esc(draft[key])+'" '+extra+'></label>';}
-  function identityFields(draft){return '<div class="pia-fields">'+shared('Nombre de la persona · para identificar','person',draft,'maxlength="500" autocomplete="off" placeholder="Ej.: Ana López"')+'</div><p class="pia-help">Este nombre identifica sus prendas y su bolsa. La impresión se elige abajo.</p><label class="pia-check pia-person-personalize"><input id="pia-person-personalize" type="checkbox" '+(draft.personalize?'checked':'')+'><span>Imprimir nombre o número en las prendas</span></label><div id="pia-person-personalization" class="pia-fields" '+(!draft.personalize?'hidden':'')+'>'+shared('Nombre a imprimir · opcional','name',draft,'maxlength="500" autocomplete="off" placeholder="Texto exacto, solo si se imprimirá"')+shared('Número a imprimir · opcional','number',draft,'maxlength="20" autocomplete="off" placeholder="Ej.: 00"')+'</div><p class="pia-help">Impresión: <strong id="pia-person-printing">'+esc(printText(draft)||'Sin nombre ni número impreso')+'</strong></p>';}
+  function identityFields(draft){return '<div class="pia-fields pia-person-identity">'+shared('Nombre de la persona · para identificar','person',draft,'maxlength="500" autocomplete="off" placeholder="Ej.: Ana López"')+'</div><p class="pia-help">Este nombre identifica sus prendas y su bolsa. La impresión se elige abajo.</p><label class="pia-check pia-person-personalize"><input id="pia-person-personalize" type="checkbox" '+(draft.personalize?'checked':'')+'><span>Imprimir nombre o número en las prendas</span></label><div id="pia-person-personalization" class="pia-fields" '+(!draft.personalize?'hidden':'')+'>'+shared('Nombre a imprimir · opcional','name',draft,'maxlength="500" autocomplete="off" placeholder="Texto exacto, solo si se imprimirá"')+shared('Número a imprimir · opcional','number',draft,'maxlength="20" autocomplete="off" placeholder="Ej.: 00"')+'</div><p class="pia-help">Impresión: <strong id="pia-person-printing">'+esc(printSummary(draft))+'</strong></p>';}
   function splitArticle(draft,key){
     const index=draft.items.findIndex(i=>i.key===key),item=draft.items[index],qty=Number(item?.qty),limit=draft.editing?maxItems+draft.originalRows.length:maxItems;
     if(!Number.isInteger(qty)||qty<2||qty>10000)throw Error('El artículo debe tener al menos 2 piezas para separarlo.');
@@ -100,7 +102,7 @@
       form.querySelector('#pia-person-personalization').hidden=!draft.personalize;
       if(e.target.id==='pia-person-personalize'||['name','number'].includes(e.target.dataset.personShared)){const printed=printText(draft);draft.items.forEach(i=>i.printed=printed);form.querySelectorAll('[data-person-item-field="printed"]').forEach(x=>{x.value=printed;x.disabled=!draft.personalize;});}
       if(['color','design','notes'].includes(e.target.dataset.personShared)){const field=e.target.dataset.personShared;draft.items.forEach(i=>{i[field]=draft[field];});form.querySelectorAll('[data-person-item-field="'+field+'"]').forEach(x=>{x.value=draft[field];});}
-      form.querySelector('#pia-person-printing').textContent=printText(draft)||'Sin nombre ni número impreso';form.querySelector('#pia-person-total').textContent=totals(draft.items).total;form.querySelector('#pia-person-product-counts').innerHTML=Object.entries(totals(draft.items).products).filter(([,n])=>n>0).map(([p,n])=>'<span>'+n+' × '+p+'</span>').join('');draft.items.forEach((i,n)=>{form.querySelector('[data-person-title="'+i.key+'"]').textContent='Artículo '+(n+1)+' · '+i.product;});updateCart(root,app.getState());
+      form.querySelector('#pia-person-printing').textContent=printSummary(draft);form.querySelector('#pia-person-total').textContent=totals(draft.items).total;form.querySelector('#pia-person-product-counts').innerHTML=Object.entries(totals(draft.items).products).filter(([,n])=>n>0).map(([p,n])=>'<span>'+n+' × '+p+'</span>').join('');draft.items.forEach((i,n)=>{form.querySelector('[data-person-title="'+i.key+'"]').textContent='Artículo '+(n+1)+' · '+i.product;});updateCart(root,app.getState());
       const count=draft.selectedItems.length;form.querySelector('#pia-person-design-count').textContent=count+' artículos marcados';form.querySelector('[data-person-action="design-apply"]').disabled=!count||!draft.batchDesign.trim();form.querySelector('[data-person-action="design-clear"]').disabled=!count;
       form.querySelectorAll('[data-person-action="split"]').forEach(b=>{const i=draft.items.find(x=>x.key===b.dataset.personItemKey);b.hidden=Number(i?.qty)<2||draft.items.length>=(draft.editing?maxItems+draft.originalRows.length:maxItems);});form.querySelectorAll('[data-person-action="step"]').forEach(b=>{const i=draft.items.find(x=>x.key===b.dataset.personItemKey);b.disabled=Number(b.dataset.personStep)<0?Number(i?.qty)<=1:Number(i?.qty)>=10000;});
     };
@@ -143,6 +145,6 @@
       finally{saving=false;if(submit.isConnected)submit.disabled=false;}
     });
   }
-  window.ProwayPersonOrder={screen,summary,cart,totals,buildRows,printingText,printText,personText,rowPerson,splitPrintingText,groups,sameSource,splitArticle,bind,reset};
+  window.ProwayPersonOrder={screen,summary,cart,totals,buildRows,printingText,printText,printSummary,personText,rowPerson,splitPrintingText,groups,sameSource,splitArticle,bind,reset};
 })();
 
