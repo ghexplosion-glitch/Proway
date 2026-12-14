@@ -733,6 +733,4 @@ html{color-scheme:light}body{margin:0;background:light-dark(#eef1f4,#141b22);fon
 
 @media(max-width:799px){#pia-offline-app .pia-person-identity>.pia-field{grid-column:1/-1}}
 
-#pia-offline-app #pia-person-form:not(:has(#pia-person-personalize:checked)) #pia-person-personalization{display:none}
-#pia-offline-app #pia-person-form:has(#pia-person-personalize:checked) #pia-person-personalization{display:grid}
 @media(max-width:370px){#pia-offline-app .pia-person-item>.pia-fields>.pia-quantity-field{grid-template-columns:minmax(0,1fr)}#pia-offline-app .pia-quantity-field .pia-qty-control{width:100%}}

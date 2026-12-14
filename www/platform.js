@@ -120,8 +120,8 @@
     if(!Array.isArray(list)||list.length>1000)return false;
     const ids=new Set();let rows=0;
     return list.every(o=>{
-      if(!o||!identifier(o.id)||ids.has(o.id)||!text(o.name,200)||!text(o.status,500)||!o.images||!image(o.images.front)||!image(o.images.back)||!validDesigns(o.additionalDesigns)||!validDocument(o.data)||o.data.heads.length!==8||o.data.money.length||o.data.extraTables)return false;
-      ids.add(o.id);rows+=o.data.rows.length;return rows<=10000&&o.data.rows.every(r=>r.length===8&&Number.isInteger(r[3])&&r[3]>0);
+      if(!o||!identifier(o.id)||ids.has(o.id)||!text(o.name,200)||!text(o.status,500)||!o.images||!image(o.images.front)||!image(o.images.back)||!validDesigns(o.additionalDesigns)||!validDocument(o.data)||![8,10].includes(o.data.heads.length)||(o.data.heads.length===10&&(o.data.heads[8]!=='Persona'||o.data.heads[9]!=='Personalización'))||o.data.money.length||o.data.extraTables)return false;
+      ids.add(o.id);rows+=o.data.rows.length;return rows<=10000&&o.data.rows.every(r=>r.length===o.data.heads.length&&Number.isInteger(r[3])&&r[3]>0&&(r.length===8||text(r[8],500)&&text(r[9],100)));
     });
   }
   function artworkSets(artwork){return [{name:'Diseño principal',images:artwork.images},...(artwork.additionalDesigns||[])].filter(d=>d.images&&Object.values(d.images).some(Boolean));}
