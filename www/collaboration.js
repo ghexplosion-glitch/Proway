@@ -3,6 +3,7 @@
   'use strict';
   const C=ProwaySyncCore, roles={admin:'Administración',diseno:'Diseño',costura:'Costura / armado',empaque:'Empaque',envio:'Envío',consulta:'Solo consulta'};
   let bridge,client,meta=null,user=null,legacy=null,opened=false,busy=false,timer,poll,locked=false,invitation='',lastMessage='',members=[],inviteUrl='',signup=false,authBusy=false;
+  let syncGeneration=0,syncForced=false;
   const uuid=()=>crypto.randomUUID(),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const activeKey='proway-active-account-v1',authKey='proway-auth-v1';
   function badge(){
@@ -49,13 +50,27 @@
   }
   function saveDescriptor(){localStorage.setItem(activeKey,JSON.stringify({workspace:meta.workspace,userId:meta.userId,role:meta.role,displayName:meta.displayName,name:meta.name,email:user?.email||meta.email}));localStorage.removeItem('proway-signed-out');}
   function hooks(){ProwayPlatform.setSyncHooks({prepare:state=>C.prepare(meta,state,uuid),committed:next=>{meta=next;badge();schedule();}});}
-  function schedule(){clearTimeout(timer);if(meta&&Object.keys(meta.pending||{}).length&&navigator.onLine)timer=setTimeout(()=>sync().catch(e=>info(e.message)),1200);}
+  function schedule(retry=false){
+    clearTimeout(timer);
+    if(meta&&!locked&&navigator.onLine&&(retry||Object.keys(meta.pending||{}).some(id=>!meta.conflicts?.[id])))timer=setTimeout(()=>sync().catch(e=>info(e.message)),retry?1600:1200);
+  }
+  const sameSession=generation=>generation===syncGeneration&&!!meta&&!locked;
+  // The request may have started before the user opened a native select or
+  // began entering an article. Keep its response until the interaction ends.
+  // For a write, retaining the acknowledgement is safer than resending a patch.
+  async function waitForSafeApply(generation){
+    while(sameSession(generation)&&(bridge.isBusy?.()||(!syncForced&&bridge.isEditingUI?.())))await new Promise(resolve=>setTimeout(resolve,250));
+    return sameSession(generation);
+  }
   async function persist(state){
     const current=bridge.getState();
-    if(!C.equal({...current,savedAt:null},{...state,savedAt:null}))bridge.apply(state);
+    if(!C.equal({...current,savedAt:null},{...state,savedAt:null})){
+      if(bridge.applySynced)bridge.applySynced(state);else bridge.apply(state);
+    }
     await ProwayPlatform.flush();badge();
   }
   async function enter(session){
+    ++syncGeneration;
     if(!meta&&!localStorage.getItem(activeKey)&&!localStorage.getItem('proway-signed-out'))legacy=C.clone(bridge.getState());
     user=session.user;
     if(invitation){await rpc('join',{token:invitation},null);invitation='';history.replaceState(null,'',location.pathname+location.search);}
@@ -68,7 +83,7 @@
     meta=savedMeta&&savedMeta.userId===user.id&&savedMeta.role===snapshot.role?savedMeta:{workspace:chosen.id,userId:user.id,role:snapshot.role,bases:{},settingsBase:null,pending:{},conflicts:{},events:[],migrationCandidate:snapshot.role==='admin'&&guest?.orders.some(o=>o.rows.length)?C.clone(guest):null};
     meta.displayName=snapshot.displayName;meta.name=snapshot.name;meta.email=user.email;
     bridge.setRole(meta.role);lock(false);ProwayPlatform.bindState(bridge.getState);
-    const current=cached||bridge.emptyState();if(cached)bridge.apply(cached);
+    const current=cached||bridge.emptyState();if(cached)bridge.apply(cached,{restoreSelection:true});
     hooks();await receive(snapshot,current);saveDescriptor();await sync();info('Sesión lista. Los pedidos se comparten al recuperar internet.');if(opened)paint();
   }
   async function receive(snapshot,current=bridge.getState()){
@@ -91,31 +106,37 @@
   // A manual synchronization must await the automatic online/upload pass too.
   // Run once more afterwards so edits queued during that pass are included.
   function sync(force=false){
-    if(syncTask)return force?syncTask.then(()=>sync(true)):syncTask;
-    const task=runSync(force).finally(()=>{if(syncTask===task)syncTask=null;});
+    if(syncTask){if(force)syncForced=true;return force?syncTask.then(()=>sync(true)):syncTask;}
+    syncForced=force;const generation=syncGeneration;
+    const task=runSync(force,generation).finally(()=>{if(syncTask===task){syncTask=null;syncForced=false;}});
     syncTask=task;return task;
   }
-  async function runSync(force=false){
+  async function runSync(force=false,generation=syncGeneration){
     if(!meta||busy||!navigator.onLine||locked)return;
-    if(bridge.isBusy?.()){schedule();return;}
-    const focused=document.activeElement;if(!force&&document.querySelector('#pia-main')?.contains(focused)&&focused.matches('input:not([type=checkbox]),textarea')){schedule();return;}
+    if(bridge.isBusy?.()||(!force&&bridge.isEditingUI?.())){schedule(true);return;}
     busy=true;badge();
     try{
       await ProwayPlatform.flush();
+      if(!sameSession(generation))return;
+      if(!syncForced&&bridge.isEditingUI?.()){schedule(true);return;}
       for(const id of Object.keys(meta.pending)){
-        if(meta.conflicts[id])continue;
+        if(meta.conflicts[id]||!meta.pending[id])continue;
         const op=C.clone(meta.pending[id]);const result=await rpc(id==='settings'?'save_settings':'save_order',{
           operationId:op.operationId,orderId:id,baseVersion:op.baseVersion,patch:op.patch,expected:op.expected,guards:op.guards});
+        if(!await waitForSafeApply(generation))return;
         if(result.conflict){meta.conflicts[id]=result;continue;}
         const state=bridge.getState();
         if(id==='settings'){const latest=C.settings(state),merged=C.rebase(latest,op.desired,result.data);meta.settingsBase={data:result.data,version:result.version};Object.assign(state,merged);}
         else{const at=state.orders.findIndex(o=>o.id===id);if(at>=0)state.orders[at]=C.rebase(state.orders[at],op.desired,result.data);meta.bases[id]={data:result.data,version:result.version};}
         delete meta.pending[id];meta=C.prepare(meta,state,uuid);await persist(state);
+        if(!sameSession(generation))return;
       }
       const versions=Object.fromEntries(Object.entries(meta.bases).map(([id,b])=>[id,b.version]));
-      await receive(await rpc('sync',{versions,settingsVersion:meta.settingsBase?.version||0}));
+      const snapshot=await rpc('sync',{versions,settingsVersion:meta.settingsBase?.version||0});
+      if(!await waitForSafeApply(generation))return;
+      await receive(snapshot);
       if(Object.keys(meta.conflicts).length)lastMessage='Hay cambios por revisar. Ninguna copia en conflicto se sobrescribió.';
-    }catch(e){if(e.code==='42501'){lock(true);lastMessage='El servidor no autorizó el acceso. Entra de nuevo o consulta al propietario.';}else lastMessage=e.name==='AbortError'?'La conexión tardó demasiado. Los cambios siguen pendientes.':e.message;
+    }catch(e){if(!sameSession(generation))return;if(e.code==='42501'){lock(true);lastMessage='El servidor no autorizó el acceso. Entra de nuevo o consulta al propietario.';}else lastMessage=e.name==='AbortError'?'La conexión tardó demasiado. Los cambios siguen pendientes.':e.message;
       // Preserve validation errors so one invalid operation does not silently disappear.
       if(meta)await ProwayPlatform.flush().catch(()=>{});
     }finally{busy=false;badge();if(opened&&!document.querySelector('#pia-team-dialog form')?.contains(document.activeElement))paint();}
@@ -142,7 +163,7 @@
         await rpc('member_update',{userId:m.id,role,active:!m.active});await loadMembers();return;
       }
       if(action==='logout'){
-        lock(true);await ProwayPlatform.flush();ProwayPlatform.setSyncHooks(null);await client.auth.signOut({scope:'local'});clearTimeout(timer);meta=null;user=null;localStorage.removeItem(activeKey);localStorage.setItem('proway-signed-out','1');ProwayPlatform.bindState(null);bridge.setRole('consulta');lock(true);lastMessage='Sesión cerrada. Tus copias locales se conservan para tu próximo acceso.';members=[];inviteUrl='';badge();paint();return;
+        ++syncGeneration;lock(true);await ProwayPlatform.flush();ProwayPlatform.setSyncHooks(null);await client.auth.signOut({scope:'local'});clearTimeout(timer);meta=null;user=null;localStorage.removeItem(activeKey);localStorage.setItem('proway-signed-out','1');ProwayPlatform.bindState(null);bridge.setRole('consulta');lock(true);lastMessage='Sesión cerrada. Tus copias locales se conservan para tu próximo acceso.';members=[];inviteUrl='';badge();paint();return;
       }
     }catch(e){info(e.message);}
   }
@@ -172,7 +193,7 @@
     const descriptor=JSON.parse(localStorage.getItem(activeKey)||'null');
     if(descriptor){
       const cached=await ProwayPlatform.switchScope('proway-equipo-'+descriptor.workspace+'-'+descriptor.userId+'-'+descriptor.role);meta=await ProwayPlatform.readAux();
-      if(cached&&meta){bridge.setRole(meta.role);bridge.apply(cached);ProwayPlatform.bindState(bridge.getState);hooks();lock(false);badge();}
+      if(cached&&meta){bridge.setRole(meta.role);bridge.apply(cached,{restoreSelection:true});ProwayPlatform.bindState(bridge.getState);hooks();lock(false);badge();}
       else{meta=null;lock(true);}
       if(navigator.onLine){try{const {data:{session}}=await client.auth.getSession();if(session)await enter(session);else{meta=null;lock(true);show();}}catch(e){info(e.message);}}
     }else if(localStorage.getItem('proway-signed-out')){lock(true);show();}

@@ -1,4 +1,6 @@
-# Proway Pedidos 1.25.0
+# Proway Pedidos 1.25.1
+
+**Estabilidad de captura y búsqueda de pedidos.** Busca por nombre o folio en todos los pedidos, incluidos los entregados, cerrados y descartados; las coincidencias parciales se identifican. Elegir un resultado no crea, renombra ni modifica un pedido. La sesión recupera el folio activo del dispositivo. Mientras se captura una persona o se usa un selector, las sincronizaciones automáticas esperan a que termine la interacción para aplicar cambios; las modificaciones ya guardadas permanecen en la cola local. Un evento de historial o una normalización sin cambios no reconstruye la pantalla de captura. Se conserva el mismo esquema, base local y servidor; actualiza desde el botón de la aplicación con respaldo previo.
 
 La versión 1.25.0 separa la persona que recibe las prendas del texto que se imprimirá. En capturas nuevas, el nombre identifica a la persona y su bolsa; la casilla de personalización está desactivada hasta que se solicite impresión. Cotización, taller, Excel de nombres y etiquetas conservan ambas funciones separadas. Los pedidos anteriores conservan sus datos. Elegir diseño permite subir frente o espalda en cada tarjeta, crear imágenes para un código escrito y reemplazarlas desde la misma ventana, con respaldo y protección de cambios concurrentes. Las cargas no asignan diseños ni alteran prendas, precios o pagos. La identificación se sincroniza con todos los departamentos mediante la actualización privada proway_person_identity.
 

@@ -65,6 +65,7 @@
     state.orders=orderedOrders([...new Set([...previous,...ids])].map(id=>clone(meta.pending[id]?.desired||meta.bases[id]?.data||existing.get(id))).filter(Boolean));
     if(!state.orders.length)state.orders=baseState.orders;
     state.orders=state.orders.map(normalizeOrder);
+    if(!state.orders.some(o=>o.id===state.activeOrderId))state.activeOrderId=state.orders[0]?.id;
     if(meta.role==='admin'){const selectedSettings=meta.pending.settings?.desired||meta.settingsBase?.data||settings(state);Object.assign(state,clone(selectedSettings));if(!Object.hasOwn(selectedSettings,'productPrices'))delete state.productPrices;}
     else{delete state.quoteBrand;state.basePrice=0;state.productPrices={Butarga:null,Playera:null,Short:null};state.cutPrice=0;state.rates=[];state.shortCosts={};state.designs=[];state.expenses=[];state.issuer={name:'',rfc:'',cp:'',regime:'626 · Régimen Simplificado de Confianza',legalType:'PF'};state.isrControl={month:new Date().toISOString().slice(0,7),external:{}};if(meta.settingsBase?.data?.calendar)state.calendar=clone(meta.settingsBase.data.calendar);state.jobs=[];state.revisions=[];state.exportsMade=[];}
     state.profile={id:meta.userId,name:meta.displayName||'Proway'};
