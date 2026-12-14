@@ -204,10 +204,19 @@
     if(invitation){lock(true);show();return;}
     const descriptor=JSON.parse(localStorage.getItem(activeKey)||'null');
     if(descriptor){
+      lock(true);
       const cached=await ProwayPlatform.switchScope('proway-equipo-'+descriptor.workspace+'-'+descriptor.userId+'-'+descriptor.role);meta=await ProwayPlatform.readAux();
-      if(cached&&meta){bridge.setRole(meta.role);bridge.apply(cached,{restoreSelection:true});ProwayPlatform.bindState(bridge.getState);hooks();lock(false);badge();}
+      const sameAccount=!!(cached&&meta&&meta.workspace===descriptor.workspace&&meta.userId===descriptor.userId&&meta.role===descriptor.role);
+      if(sameAccount){bridge.setRole(meta.role);bridge.apply(cached,{restoreSelection:true});ProwayPlatform.bindState(bridge.getState);hooks();lock(false);badge();}
       else{meta=null;lock(true);}
-      if(navigator.onLine){try{const {data:{session}}=await client.auth.getSession();if(session)await enter(session);else{meta=null;lock(true);show();}}catch(e){info(e.message);}}
+      if(navigator.onLine){try{const {data:{session}}=await client.auth.getSession();if(session){
+        if(sameAccount&&meta?.userId===session.user.id){
+          // The cached account already owns its valid local orders and active
+          // folio. Pull incrementally; do not re-enter/repaint the whole account
+          // on reconnection while the user may have started capturing again.
+          user=session.user;await sync();if(meta&&!locked)saveDescriptor();
+        }else{lock(true);await enter(session);}
+      }else{meta=null;lock(true);show();}}catch(e){info(e.message);}}
     }else if(localStorage.getItem('proway-signed-out')){lock(true);show();}
   }
   window.ProwayCollaboration={start,sync,show,getRole:()=>meta?.role||null,isLocked:()=>locked};
