@@ -32,6 +32,8 @@ const files=[
   "tests/person-designs-browser.cjs",
   "tests/unified-order.cjs",
   "tests/order-designs.cjs",
+  "tests/design-dispatch-core.cjs",
+  "tests/design-dispatch.cjs",
   "tests/product-pricing-browser.cjs",
   "tests/smoke.cjs",
   "tests/upgrade.cjs",
@@ -48,3 +50,4 @@ const files=[
 ];
 const failed=[];for(const file of files){const r=spawnSync(process.execPath,[file],{stdio:'inherit',timeout:180000});if(r.error||r.status!==0){console.error('FAILED:',file,r.error?.message||r.status);failed.push(file);}}
 if(failed.length){console.error('Failing areas:',failed.join(', '));process.exitCode=1;}
+

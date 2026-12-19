@@ -1,4 +1,8 @@
-# Proway Pedidos 1.25.1
+# Proway Pedidos 1.26.0
+
+**Envío al taller de diseño y selección directa por prenda.** En Taller → Diseño, Administración marca el diseño aprobado y pulsa «Enviar tarea a taller de diseño». Se conserva la fecha de envío y el historial; el equipo de Diseño ve los trabajos enviados que aún no se liberan a costura. Enviar no valida el anticipo ni inicia el plazo de producción. Los trabajos anteriores ya iniciados siguen disponibles. Una corrección de imágenes o de la asignación vuelve a requerir aprobación y envío. La selección directa permite buscar por persona, talla, producto o color, elegir el diseño del pedido en cada renglón, y separar una pieza de un grupo sin alterar cantidades ni importes. Se conserva la asignación por lote y los permisos de Administración. Para actualizar la colaboración, ejecutar `backend/proway-design-dispatch.sql` después de las actualizaciones anteriores; `backend/test-design-dispatch.sql` valida el flujo en una transacción aislada y reversible.
+
+## Versión 1.25.1
 
 **Estabilidad de captura y búsqueda de pedidos.** Busca por nombre o folio en todos los pedidos, incluidos los entregados, cerrados y descartados; las coincidencias parciales se identifican. Elegir un resultado no crea, renombra ni modifica un pedido. La sesión recupera el folio activo del dispositivo. Mientras se captura una persona o se usa un selector, las sincronizaciones automáticas esperan a que termine la interacción para aplicar cambios; las modificaciones ya guardadas permanecen en la cola local. Un evento de historial o una normalización sin cambios no reconstruye la pantalla de captura. Se conserva el mismo esquema, base local y servidor; actualiza desde el botón de la aplicación con respaldo previo.
 
@@ -294,3 +298,4 @@ Los accesos **Asignar diseños** y **Opciones del pedido** al inicio de Pedido a
 La sincronización manual espera a la subida automática que esté en curso y después revisa los cambios nuevos. Así, al recuperar la conexión durante una carga de imágenes, el segundo dispositivo recibe el diseño y sus prendas antes de dar por terminada la sincronización manual.
 
 La comparación de sincronización distingue los campos opcionales normalizados de una edición real: una lista `additionalDesigns: []` añadida al abrir un pedido antiguo ya no oculta imágenes nuevas recibidas desde otro dispositivo. Las eliminaciones explícitas de diseños sí se conservan.
+

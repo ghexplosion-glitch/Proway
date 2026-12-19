@@ -19,5 +19,16 @@
     const index=departments.indexOf(department),next=index+(dx<0?1:-1);
     return index<0?null:departments[next]||null;
   }
-  return {departments,newFolio,documentFolio,missingShipping,swipeTarget};
+  const activeDesign=o=>(o.quoteStatus||'active')==='active'&&!!o.rows?.length&&!o.released&&!o.delivered;
+  const designAssigned=o=>!!o.designOk&&!!(o.designSentAt||o.startDate);
+  const designTask=o=>activeDesign(o)&&designAssigned(o);
+  const canSendDesign=(o,role='admin')=>role==='admin'&&activeDesign(o)&&!!o.designOk&&!designAssigned(o);
+  function designStatus(o){
+    if(o.released)return 'Impresión validada';
+    if(!o.designOk)return 'Pendiente de aprobación del diseño';
+    if(!designAssigned(o))return 'Aprobado · falta enviar al taller';
+    return o.startDate?'En producción · impresión pendiente':'Tarea enviada · pendiente de impresión';
+  }
+  return {departments,newFolio,documentFolio,missingShipping,swipeTarget,designAssigned,designTask,canSendDesign,designStatus};
 });
+

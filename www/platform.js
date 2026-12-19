@@ -130,6 +130,7 @@
     const seen = new Set(); let rowCount = 0;
     for (const order of value.orders) {
       if (!identifier(order.id) || seen.has(order.id) || !text(order.name,200) || !Array.isArray(order.rows)) throw Error('Identificación de pedido inválida.');
+      if(order.designSentAt!==undefined&&order.designSentAt!==''&&(!ProwaySyncCore.validCreatedAt(order.designSentAt)||!order.designOk))throw Error('Asignación de diseño inválida.');
       if(order.createdAt!==undefined&&!ProwaySyncCore.validCreatedAt(order.createdAt))throw Error('Fecha de alta del pedido inválida.');
       seen.add(order.id); rowCount += order.rows.length;
       for(const key of ['contact','phone','address','orderDate','advanceDate','source','sourceNote'])if(!text(order[key],4000))throw Error('Datos del cliente inválidos.');
@@ -496,3 +497,4 @@
   }
   window.ProwayPlatform={load,bindState,changed,flush,switchScope,readAux,setSyncHooks,checkpoint,listCheckpoints,readCheckpoint,backup,readBackup,validateState,download,pdf,excel,blankCustomerTemplate,readExcel,optimizeImage,quoteLink,readQuote,shareFile,install,status};
 })();
+

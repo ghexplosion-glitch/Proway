@@ -22,16 +22,17 @@
     if(a.time!==null)return String(a.order.id).localeCompare(String(b.order.id),'en',{numeric:true});
     return a.index-b.index;
   }).map(x=>x.order);}
-  const orderDefaults={quoteStatus:'active',shippingQuote:{amount:0,description:''},plannedCosts:{fabric:0,sewing:0,shipping:0,other:0},cancellation:{date:'',reason:''},refunds:[],quality:{counts:{},names:false,design:false,notes:'',checkedAt:''},milestones:{design:'',sewing:'',packing:'',shipping:''}};
+  const orderDefaults={designSentAt:'',quoteStatus:'active',shippingQuote:{amount:0,description:''},plannedCosts:{fabric:0,sewing:0,shipping:0,other:0},cancellation:{date:'',reason:''},refunds:[],quality:{counts:{},names:false,design:false,notes:'',checkedAt:''},milestones:{design:'',sewing:'',packing:'',shipping:''}};
   function normalizeOrder(o){return {...clone(orderDefaults),...o,additionalDesigns:o.additionalDesigns||[]};}
   function settings(state){return Object.fromEntries(settingKeys.filter(k=>!['productPrices','quoteBrand'].includes(k)||state[k]!==undefined).map(k=>[k,clone(state[k]??(['designs','expenses'].includes(k)?[]:null))]));}
   function difference(data,base){const patch={},expected={};for(const k of Object.keys(data)){if(k==='additionalDesigns'&&equal(data[k]??[],base?.[k]??[]))continue;if(Object.hasOwn(orderDefaults,k)&&equal(data[k]??orderDefaults[k],base?.[k]??orderDefaults[k]))continue;if(!equal(data[k],base?.[k])){patch[k]=clone(data[k]);expected[k]=clone(base?.[k]??null);}}return {patch,expected};}
   function guardsFor(patch,base){
     const guards={};if(!base)return guards;
-    const critical=['rows','images','additionalDesigns','name','orderDate','dataOk','confirmed','designOk','paymentOk','advance','advanceDate','advanceIsr','advanceRecord','payments','payerType','vatMode','startDate','quoteStatus','shippingQuote','refunds','cancellation'];
+    const critical=['rows','images','additionalDesigns','name','orderDate','dataOk','confirmed','designOk','designSentAt','paymentOk','advance','advanceDate','advanceIsr','advanceRecord','payments','payerType','vatMode','startDate','quoteStatus','shippingQuote','refunds','cancellation'];
     let keys=[];
-    if(critical.some(k=>Object.hasOwn(patch,k)))keys=['dataOk','confirmed','designOk','paymentOk','startDate','released','sewn','packed','shipped','delivered','quoteStatus','shippingQuote','advanceRecord','payments','refunds','cancellation','quality'];
-    else if(['released','sewn','packed','shipped','delivered','shipment','quality','milestones'].some(k=>Object.hasOwn(patch,k)))keys=['rows','images','additionalDesigns','startDate','released','sewn','packed','shipped','delivered','quoteStatus','shippingQuote','refunds','cancellation','quality'];
+    if(critical.some(k=>Object.hasOwn(patch,k)))keys=['dataOk','confirmed','designOk','designSentAt','paymentOk','startDate','released','sewn','packed','shipped','delivered','quoteStatus','shippingQuote','advanceRecord','payments','refunds','cancellation','quality'];
+    else if(['released','sewn','packed','shipped','delivered','shipment','quality','milestones'].some(k=>Object.hasOwn(patch,k)))keys=['rows','images','additionalDesigns','designOk','designSentAt','startDate','released','sewn','packed','shipped','delivered','quoteStatus','shippingQuote','refunds','cancellation','quality'];
+    if(Object.hasOwn(patch,'designSentAt'))keys=[...keys,'rows','images','additionalDesigns'];
     if(['shipped','delivered'].some(k=>Object.hasOwn(patch,k))||patch.shipment&&patch.shipment.status!==base.shipment?.status)keys=[...keys,'address','contact','phone'];
     for(const k of keys)if(!Object.hasOwn(patch,k))guards[k]=clone(base[k]??null);
     return guards;
@@ -81,3 +82,4 @@
   }
   return {equal,clone,settings,difference,guardsFor,prepare,rebase,pullConflict,stateFrom,orderDefaults,normalizeOrder,validCreatedAt,entryTime,orderedOrders};
 });
+
