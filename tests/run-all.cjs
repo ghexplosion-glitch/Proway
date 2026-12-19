@@ -32,6 +32,7 @@ const files=[
   "tests/person-designs-browser.cjs",
   "tests/unified-order.cjs",
   "tests/order-designs.cjs",
+  "tests/print-parts-core.cjs",
   "tests/design-dispatch-core.cjs",
   "tests/design-dispatch.cjs",
   "tests/product-pricing-browser.cjs",

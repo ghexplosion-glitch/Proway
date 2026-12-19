@@ -1,7 +1,7 @@
 /* Folios and touch intent. No shared counter is needed while offline. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.ProwayWorkflow=factory();})(globalThis,function(){
   'use strict';
-  const departments=['diseño','costura','empaque','etiquetas','envío'];
+  const departments=['diseño','armado_diseno','impresion_diseno','costura','empaque','etiquetas','envío'];
   function newFolio(day,uuid,existing=[]){
     if(!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Fecha inválida para el folio.');
     for(let i=0;i<20;i++){

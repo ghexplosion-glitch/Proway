@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),crypto=require('node:crypto'),P=require('../www/print-parts.js'),C=require('../www/collaboration-core.js'),W=require('../www/workflow.js');
+const row={id:1,product:'Playera',cut:'Mujer',size:'M',qty:3,design:'Azul',printed:'ANA'};
+const row2={id:2,product:'Butarga',cut:'Hombre',size:'G',qty:2,design:'Rojo'};
+const o={quoteStatus:'active',dataOk:true,confirmed:true,designOk:true,rows:[row,row2],released:false,delivered:false,printParts:[],printReadyAt:''};
+assert(P.approved(o));assert(P.queue(o));for(const key of ['dataOk','confirmed','designOk'])assert(!P.queue({...o,[key]:false}));assert(!P.queue({...o,quoteStatus:'cancelled'}));
+let p=[...P.suggest(o,row,crypto.randomUUID),...P.suggest(o,row2,crypto.randomUUID)];assert.equal(p.length,9);assert(p.some(x=>x.name==='Puente'));assert(P.valid({...o,printParts:p}));assert(!P.complete({...o,printParts:p}));
+p=p.map(x=>({...x,file:P.fileMeta({name:x.name+'.svg',size:200},crypto.randomUUID)}));p[0].units=2;const r={...o,printParts:p,printReadyAt:new Date().toISOString()};assert(P.complete(r));assert(P.ready(r));assert(!P.canRelease(r));assert(P.canRelease({...r,startDate:'2026-12-19',paymentOk:true}));assert(!P.canRelease({...r,startDate:'2026-12-19',paymentOk:true,confirmed:false}));assert.equal(P.manifest(r).reduce((s,x)=>s+x.total,0),27);assert.equal(P.manifest(r)[0].total,6);assert(!P.complete({...r,printParts:p.filter(x=>x.rowId===1)}));
+assert(!P.valid({...r,printParts:[...p,{...p[0],id:crypto.randomUUID()}]}));assert.throws(()=>P.fileMeta({name:'evil.exe',size:1},crypto.randomUUID));assert.throws(()=>P.fileMeta({name:'file.ai',size:52428801},crypto.randomUUID));
+assert.equal(W.swipeTarget('diseño',-100,0,150),'armado_diseno');assert.equal(W.swipeTarget('armado_diseno',-100,0,150),'impresion_diseno');assert.equal(W.swipeTarget('impresion_diseno',-100,0,150),'costura');
+const guard=C.guardsFor({printParts:p},o);assert.deepEqual(guard.rows,o.rows);assert.equal(guard.confirmed,true);assert.equal(guard.released,false);assert.equal(guard.printReadyAt,'');
+const legacy={id:'old',rows:[row]};assert(!('printParts' in C.difference(C.normalizeOrder(legacy),legacy).patch));console.log('Print pieces: 9 definitions, exact totals, approval, validation and synchronization gates passed.');

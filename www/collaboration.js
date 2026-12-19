@@ -219,5 +219,22 @@
       }else{meta=null;lock(true);show();}}catch(e){info(e.message);}}
     }else if(localStorage.getItem('proway-signed-out')){lock(true);show();}
   }
-  window.ProwayCollaboration={start,sync,show,getRole:()=>meta?.role||null,isLocked:()=>locked};
+  const partsConnected=()=>!!(client&&meta&&!locked&&navigator.onLine);
+  async function originalPath(orderId,file,write){
+    if(!partsConnected())throw Error('Entra al equipo Proway con internet para transferir originales.');
+    if(write&&!['admin','diseno'].includes(meta.role))throw Error('Solo Diseño o Administración puede subir originales.');
+    if(!/^[A-Za-z0-9_-]{1,64}$/.test(orderId)||!ProwayPrintParts.validKey(file.key))throw Error('Identificador de archivo inválido.');
+    return meta.workspace+'/'+orderId+'/'+file.key;
+  }
+  async function uploadPart(orderId,metadata,file){
+    const path=await originalPath(orderId,metadata,true);
+    const {error}=await client.storage.from('proway-print-parts').upload(path,file,{upsert:false,contentType:'application/octet-stream',cacheControl:'0'});
+    if(error)throw Error('No se pudo cargar el original. Verifica que las dos aprobaciones ya estén sincronizadas y vuelve a intentar. '+error.message);
+  }
+  async function downloadPart(orderId,metadata){
+    const path=await originalPath(orderId,metadata,false),{data,error}=await client.storage.from('proway-print-parts').download(path);
+    if(error||!data)throw Error('No se pudo descargar el original. Comprueba la sincronización y el acceso al equipo.');
+    return data;
+  }
+  window.ProwayCollaboration={start,sync,show,getRole:()=>meta?.role||null,isLocked:()=>locked,partsConnected,uploadPart,downloadPart};
 })();

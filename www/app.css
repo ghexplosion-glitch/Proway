@@ -754,3 +754,25 @@ html{color-scheme:light}body{margin:0;background:light-dark(#eef1f4,#141b22);fon
 .pia-quick-design-line select{width:100%;max-width:100%;min-width:0}
 .pia-quick-design-line button{grid-column:1/-1;justify-self:start}
 @media(max-width:560px){.pia-quick-design-line{grid-template-columns:minmax(0,1fr)}.pia-quick-design-rows{max-height:580px}}
+
+/* Armado e impresión: control de piezas y originales. */
+.pia-part-panel .pia-part-group{border:1px solid #dbe7e1;border-radius:12px;margin:12px 0;background:#fff;overflow:hidden}
+.pia-part-group>summary{padding:12px 14px;cursor:pointer;background:#f0f7f3}
+.pia-part-group>summary small{display:block;margin-top:4px;color:#61746c;font-weight:400}
+.pia-part-entry{padding:12px 14px;border-top:1px solid #e5eeea}
+.pia-part-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(86px,115px);gap:12px}
+.pia-part-fields label,.pia-part-upload{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:#395b4e}
+.pia-part-fields input{width:100%;min-width:0;box-sizing:border-box;padding:8px;border:1px solid #cbdcd4;border-radius:7px;background:white}
+.pia-part-file{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0;flex-wrap:wrap}
+.pia-part-file span{min-width:0;overflow-wrap:anywhere}.pia-part-file small{display:block;color:#6a7a73}
+.pia-part-actions{display:flex;gap:8px;flex-wrap:wrap;padding:12px}
+.pia-part-upload input{max-width:100%;margin-bottom:8px}
+.pia-part-table{min-width:850px}
+.pia-part-table td{vertical-align:top;overflow-wrap:anywhere}
+.pia-part-group .pia-secondary-button,.pia-part-table .pia-secondary-button{width:auto;min-width:0;margin:4px 0;padding:7px 10px;font-size:13px}
+@media(max-width:760px){
+ #pia-offline-app .pia-nav:not(.pia-department-nav){grid-template-columns:repeat(8,minmax(57px,1fr));overflow-x:auto;justify-content:start;scrollbar-width:thin}
+ #pia-offline-app .pia-nav:not(.pia-department-nav) button{min-width:57px}
+ .pia-part-fields{grid-template-columns:minmax(0,1fr) minmax(66px,85px);gap:7px}
+}
+.pia-quote-registry .pia-registry-list{max-height:320px;overflow:auto}

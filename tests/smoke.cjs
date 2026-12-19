@@ -1,3 +1,4 @@
+const {preparePrint}=require('./print-workflow-helper.cjs');
 const {openSection}=require('./order-editor.cjs');
 const {addGarment}=require('./order-editor.cjs');
 const {chromium}=require('playwright');
@@ -70,7 +71,7 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
     await nav('taller');await app.locator('[data-work="diseño"]').click();
     ok('Production cannot start before approving actual design',await app.locator('[data-action="start"]').isDisabled());await app.locator('#pia-design-ok').check();await click('start');
     ok('Validated production stores start date',!!(await saved()).orders.at(-1).startDate);
-    await click('release');ok('Printing releases the same order to sewing',(await saved()).orders.at(-1).released&&await app.locator('[data-action="sewn"]').isEnabled());
+    await preparePrint(page);await click('release');ok('Printing releases the same order to sewing',(await saved()).orders.at(-1).released&&await app.locator('[data-action="sewn"]').isEnabled());
     await click('sewn');ok('Sewing releases packing',(await saved()).orders.at(-1).sewn&&await app.locator('[data-action="packed"]').isDisabled());await click('quality-all');await app.locator('#pia-quality-names').check();await app.locator('#pia-quality-design').check();await click('quality-approve');await click('packed');
     await click('shipped');ok('Shipping requires carrier, tracking and departure date',!(await saved()).orders.at(-1).shipped);
     await fill('#pia-carrier','Paquetería de prueba');await fill('#pia-guide','PRUEBA-001');await fill('#pia-ship-date','2026-10-08');await click('shipped');
