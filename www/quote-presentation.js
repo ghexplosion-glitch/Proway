@@ -15,6 +15,10 @@
   function dateText(day){return dayValid(day)?new Date(day+'T12:00:00Z').toLocaleDateString('es-MX',{timeZone:'UTC',day:'2-digit',month:'2-digit',year:'numeric'}):'';}
   function revisionDay(rev,today){const s=new Map(rev.data?.summary||[]),day=s.get('Fecha de cotización');if(dayValid(day))return day;if(rev.issuedAt&&Number.isFinite(Date.parse(rev.issuedAt)))return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(rev.issuedAt));return today;}
   function brandFromRevision(rev,current){const s=new Map(rev.data?.summary||[]),b=normalizeBrand(current);for(const [key,label] of [['rfc','RFC'],['address','Domicilio'],['phone','Teléfono'],['website','Página web']])if(s.has(label))b[key]=s.get(label);return normalizeBrand(b);}
+  // Use actual net payments captured in each document snapshot, not a typed or simulated advance.
+  function isCollectionNote(rev){return rev?.source==='cotizacion'&&Number.isFinite(rev.quote?.advance)&&rev.quote.advance>0;}
+  function documentTitle(rev,fallback='Cotización'){return isCollectionNote(rev)?'Nota de cobro':fallback;}
+  function summaryLabel(rev,label){return isCollectionNote(rev)&&label==='Total de la cotización'?'Total del pedido':label;}
   const fingerprint=rev=>JSON.stringify({name:rev.name,data:rev.data,images:rev.images||null,additionalDesigns:rev.additionalDesigns||[]});
-  return {defaults,normalizeBrand,validBrand,brandRows,dayValid,dateText,revisionDay,brandFromRevision,fingerprint};
+  return {defaults,normalizeBrand,validBrand,brandRows,dayValid,dateText,revisionDay,brandFromRevision,fingerprint,isCollectionNote,documentTitle,summaryLabel};
 });

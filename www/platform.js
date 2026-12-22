@@ -194,6 +194,7 @@
   const money = x => new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'}).format(x);
   function logoData(){const img=document.getElementById('pia-proway-logo');if(!img?.naturalWidth)throw Error('El logo aún no está disponible. Reintenta la descarga.');const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;canvas.getContext('2d').drawImage(img,0,0);return canvas.toDataURL('image/png');}
   function pdf(rev,logo,title) {
+    title=ProwayQuotePresentation.documentTitle(rev,title);
     const quote = rev.source==='cotizacion', quick=rev.source==='cotizacion_rapida', labels = ['etiquetas','etiquetas_lote'].includes(rev.source);
     const doc = new jspdf.jsPDF({orientation:!quote&&!labels&&(rev.data.heads.length>6||(rev.data.extraTables||[]).some(t=>t.heads.length>6))?'landscape':'portrait',unit:'mm',format:'letter'});
     const width = doc.internal.pageSize.getWidth(), height = doc.internal.pageSize.getHeight(), margin = 13;
@@ -216,7 +217,7 @@
     }
     if (quote) {
       const q = rev.quote, t = q.tax;
-      doc.setTextColor(128,73,9); doc.text('Cotización / proforma - Sin timbrar. No es CFDI.',margin,y); y+=8; doc.setTextColor(30,40,50);
+      doc.setTextColor(128,73,9); doc.text(ProwayQuotePresentation.isCollectionNote(rev)?'Nota de cobro - Sin timbrar. No es CFDI.':'Cotización / proforma - Sin timbrar. No es CFDI.',margin,y); y+=8; doc.setTextColor(30,40,50);
       const shipping=q.shippingQuote||{amount:0,description:''},sourceRows=[...q.rows,...(shipping.amount>0||shipping.description?[{product:'Envío',size:shipping.description,cut:'',qty:1,price:shipping.amount,amount:shipping.amount}]:[])];
       const show=t.mode!=='none'&&q.showVat!==false,rows=sourceRows.map(r=>({...r,price:!show&&t.mode==='added'?Math.round(r.price*116)/100:r.price,amount:!show&&t.mode==='added'?Math.round(r.amount*116)/100:r.amount}));
       if(!show&&rows.length)rows.at(-1).amount=Math.round((rows.at(-1).amount+t.total-rows.reduce((s,r)=>s+r.amount,0))*100)/100;
@@ -224,7 +225,7 @@
       doc.autoTable({startY:y,margin:{left:margin,right:margin},head:[['Producto / talla / corte','Cantidad','P. unitario','Importe']],body:rows.map(r=>[clean(r.product+(r.size?' / '+r.size:'')+(r.cut?' / '+r.cut:'')),r.qty,money(r.price),money(r.amount)]),styles:{font:'helvetica',fontSize:9,cellPadding:3},headStyles:{fillColor:[23,105,64]},columnStyles:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'}}});
       y=doc.lastAutoTable.finalY+10;
       if(show){line('Subtotal sin IVA',t.subtotal);line('IVA 16%',t.iva);line('Total antes de retenciones',t.total,true);if(t.payerType==='PM'){line('Menos retención ISR 1.25%',-t.retention);line('Neto a pagar',t.net,true);}else if(t.payerType==='pending')paragraphs('Tipo fiscal del cliente pendiente de confirmar.');}
-      else {line('Total de la cotización',t.total,true);if(t.payerType==='PM'){line('Menos retención ISR 1.25%',-t.retention);line('Neto a pagar',t.net,true);}}
+      else {line(ProwayQuotePresentation.summaryLabel(rev,'Total de la cotización'),t.total,true);if(t.payerType==='PM'){line('Menos retención ISR 1.25%',-t.retention);line('Neto a pagar',t.net,true);}}
       line('Anticipo y pagos recibidos',q.advance);line('Saldo a pagar',q.balance,true);
       if(q.reviewRows?.length){
         if(y>height-52){doc.addPage();y=22;}
@@ -320,6 +321,7 @@
     return doc.output('blob');
   }
   async function excel(rev,title) {
+    title=ProwayQuotePresentation.documentTitle(rev,title);
     const wb=new ExcelJS.Workbook();wb.creator='Proway';wb.created=new Date();
     if(['etiquetas','etiquetas_lote'].includes(rev.source)){
       const data=rev.data,measurement=new jspdf.jsPDF({unit:'mm',format:'letter'}),plan=ProwayLabels.printPlan(measurement,data,rev.client),labels=wb.addWorksheet('Etiquetas Carta'),offset=data.labelOffset||0,pages=Math.ceil((offset+data.rows.length)/plan.pageSize);
@@ -333,13 +335,13 @@
     sheet.addRow(['','',title]);sheet.addRow(['','',(['finanzas','corte','diseno_lote','conteo_taller'].includes(rev.source)?'Pedidos seleccionados':rev.client)+' · '+rev.name]);sheet.addRow(['','','Versión '+rev.version]);
     sheet.mergeCells('A1:B3');
     const mark=wb.addImage({base64:logoData(),extension:'png'});sheet.addImage(mark,{tl:{col:0,row:0},ext:{width:170,height:54}});
-    if(rev.source==='cotizacion'){sheet.addRow(['Cotización / proforma - sin timbrar. No es CFDI.']);sheet.addRow([{text:'proway.com.mx',hyperlink:'https://proway.com.mx'},{text:'WhatsApp: 33 1007 9695',hyperlink:'https://wa.me/523310079695'}]);}
+    if(rev.source==='cotizacion'){sheet.addRow([ProwayQuotePresentation.isCollectionNote(rev)?'Nota de cobro - sin timbrar. No es CFDI.':'Cotización / proforma - sin timbrar. No es CFDI.']);sheet.addRow([{text:'proway.com.mx',hyperlink:'https://proway.com.mx'},{text:'WhatsApp: 33 1007 9695',hyperlink:'https://wa.me/523310079695'}]);}
     sheet.addRow([]);const header=sheet.addRow(d.heads);
     header.eachCell(cell=>{cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF172A3D'}};cell.font={bold:true,color:{argb:'FFFFFFFF'},size:12};});
     const firstRow=header.number+1;
     for(const values of d.rows){const row=sheet.addRow(values);row.eachCell((cell,i)=>{cell.font={name:'Arial',size:11};if(d.money.includes(i-1))cell.numFmt='"$"#,##0.00';});if(rev.source==='cotizacion'){row.getCell(6).value={formula:'ROUND(D'+row.number+'*E'+row.number+',2)',result:values[5]};for(const i of [4,5])row.getCell(i).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2F3E8'}};}}
     const lastRow=sheet.lastRow.number;sheet.addRow([]);const summaries=new Map();
-    for(const values of d.summary||[]){const row=sheet.addRow(values);summaries.set(values[0],row.number);if(typeof values[1]==='number')row.getCell(2).numFmt='"$"#,##0.00';}
+    for(const values of d.summary||[]){const row=sheet.addRow([ProwayQuotePresentation.summaryLabel(rev,values[0]),...values.slice(1)]);summaries.set(values[0],row.number);if(typeof values[1]==='number')row.getCell(2).numFmt='"$"#,##0.00';}
     if(['proveedor','proveedor_lote'].includes(rev.source)&&d.rows.length){
       for(let n=firstRow;n<=lastRow;n++){
         const r=sheet.getRow(n);r.getCell(8).value={formula:'IF(ISNUMBER(F'+n+'),ROUND(E'+n+'*F'+n+',2),"Tarifa pendiente")',result:d.rows[n-firstRow][7]};
@@ -474,7 +476,7 @@
     if(!validQuote(q)||q.rows.length>300)throw Error('Enlace de cotización inválido.');
     return q;
   }
-  async function shareFile(blob,name) { const file=new File([blob],name,{type:blob.type});if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:'Cotización Proway'});else download(blob,name); }
+  async function shareFile(blob,name,title='Cotización Proway') { const file=new File([blob],name,{type:blob.type});if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title});else download(blob,name); }
   async function install() {
     const el=document.getElementById('pia-install'),update=document.getElementById('pia-update');
     window.addEventListener('hashchange',event=>{
